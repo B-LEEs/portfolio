@@ -26,22 +26,15 @@ export type Project = {
   live?: string;
 };
 
-// TODO: replace these with your real projects
+// Add more projects by copying the block below.
 export const projects: Project[] = [
   {
-    title: "Project one",
+    title: "Project Manager",
+    // TODO: what it does, who it's for, and the part you're proudest of
     description: "One or two sentences on what it does, who it's for, and the part you're proudest of.",
+    // TODO: the languages and tools you used
     tech: ["Language", "Framework"],
-  },
-  {
-    title: "Project two",
-    description: "One or two sentences on what it does, who it's for, and the part you're proudest of.",
-    tech: ["Language", "Framework"],
-  },
-  {
-    title: "Project three",
-    description: "One or two sentences on what it does, who it's for, and the part you're proudest of.",
-    tech: ["Language", "Framework"],
+    // TODO: add repo: "https://github.com/..." and/or live: "https://..." if you have them
   },
 ];
 
