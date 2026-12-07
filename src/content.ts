@@ -34,7 +34,8 @@ export const projects: Project[] = [
     description: "One or two sentences on what it does, who it's for, and the part you're proudest of.",
     // TODO: the languages and tools you used
     tech: ["Language", "Framework"],
-    // TODO: add repo: "https://github.com/..." and/or live: "https://..." if you have them
+    live: "https://pixel-project-bubbles.netlify.app/",
+    // TODO: add repo: "https://github.com/..." if you want a Code button too
   },
 ];
 
