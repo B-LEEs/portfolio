@@ -2,10 +2,11 @@
 // Lines marked TODO are stand-ins waiting for your real details.
 
 export const site = {
+  // Shown in the footer only.
   name: "Nathan Kimani",
-  // TODO: one short line under your name on the home section
-  tagline: "Computer science student building things for the web.",
-  // TODO: what you want the browser tab and link previews to say
+  // TODO: what the browser tab says
+  title: "Portfolio",
+  // TODO: what link previews (and search results) say about the site
   description: "Portfolio of Nathan Kimani: projects, background, and how to get in touch.",
 };
 
@@ -43,6 +44,12 @@ export const projects: Project[] = [
     tech: ["Language", "Framework"],
   },
 ];
+
+// TODO: the heading and line at the end of the trail
+export const contactHeading = {
+  title: "Contact heading goes here",
+  subtitle: "A short line inviting people to reach out.",
+};
 
 // Leave a field as "" to hide it on the site.
 export const contact = {

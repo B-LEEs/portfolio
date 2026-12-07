@@ -1,10 +1,11 @@
+import type { IconType } from "react-icons";
+import { FiGithub, FiLinkedin, FiMail, FiPhone } from "react-icons/fi";
 import { RevealText } from "@/components/RevealText";
 import { Section } from "@/components/Section";
 import { Squiggle } from "@/components/Squiggle";
-import { about, contact, projects, site } from "@/content";
+import { about, contact, contactHeading, projects, site } from "@/content";
 
 const nav = [
-  { href: "#home", label: "Home" },
   { href: "#about", label: "About" },
   { href: "#projects", label: "Projects" },
   { href: "#contact", label: "Contact" },
@@ -12,21 +13,23 @@ const nav = [
 
 export default function Home() {
   const contactLinks = [
-    contact.email && { label: "Email", value: contact.email, href: `mailto:${contact.email}` },
-    contact.linkedin && { label: "LinkedIn", value: prettyUrl(contact.linkedin), href: contact.linkedin },
-    contact.github && { label: "GitHub", value: prettyUrl(contact.github), href: contact.github },
-    contact.phone && { label: "Phone", value: contact.phone, href: `tel:${contact.phone.replace(/[^\d+]/g, "")}` },
-  ].filter(Boolean) as { label: string; value: string; href: string }[];
+    contact.email && { label: "Email", value: contact.email, href: `mailto:${contact.email}`, icon: FiMail },
+    contact.linkedin && { label: "LinkedIn", value: prettyUrl(contact.linkedin), href: contact.linkedin, icon: FiLinkedin },
+    contact.github && { label: "GitHub", value: prettyUrl(contact.github), href: contact.github, icon: FiGithub },
+    contact.phone && {
+      label: "Phone",
+      value: contact.phone,
+      href: `tel:${contact.phone.replace(/[^\d+]/g, "")}`,
+      icon: FiPhone,
+    },
+  ].filter(Boolean) as { label: string; value: string; href: string; icon: IconType }[];
 
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-[var(--background)] via-[var(--background)]/80 to-transparent">
-        <nav className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5 sm:px-12">
-          <a href="#home" className="text-sm font-medium tracking-tight text-white">
-            {initials(site.name)}
-          </a>
+        <nav className="mx-auto flex max-w-5xl items-center justify-end px-6 py-5 sm:px-12">
           <ul className="flex gap-5 text-sm text-zinc-400 sm:gap-8">
-            {nav.slice(1).map((item) => (
+            {nav.map((item) => (
               <li key={item.href}>
                 <a href={item.href} className="transition-colors hover:text-white">
                   {item.label}
@@ -40,18 +43,15 @@ export default function Home() {
       <main className="relative overflow-x-clip">
         <Squiggle />
 
-        <Section id="home">
-          <p className="mb-6 text-sm uppercase tracking-[0.3em] text-zinc-500">Portfolio</p>
-          <h1 className="text-6xl font-semibold leading-[0.95] tracking-tight text-white sm:text-8xl">
-            {site.name}
-          </h1>
-          <p className="mt-8 max-w-xl text-lg text-zinc-400 sm:text-xl">{site.tagline}</p>
-          <div className="mt-16 flex justify-center sm:mt-24">
+        {/* Home: just the trailhead for now */}
+        <Section id="home" stop={false}>
+          <div className="flex flex-col items-center text-center">
+            <p className="text-xs uppercase tracking-[0.4em] text-zinc-500">Scroll to follow the trail</p>
             <a
               href="#about"
-              data-squiggle="start"
-              aria-label="Scroll to About"
-              className="grid h-12 w-12 place-items-center rounded-full border border-white/15 text-zinc-400 transition-colors hover:border-white/40 hover:text-white"
+              data-trail-start
+              aria-label="Start: scroll to About"
+              className="mt-8 grid h-12 w-12 place-items-center rounded-full border border-white/15 text-zinc-400 transition-colors hover:border-white/40 hover:text-white"
             >
               ↓
             </a>
@@ -75,7 +75,7 @@ export default function Home() {
           <SectionLabel>Projects</SectionLabel>
           <ul className="space-y-16">
             {projects.map((project, i) => (
-              <li key={project.title} className="grid gap-4 sm:grid-cols-[4rem_1fr]">
+              <li key={project.title} className="grid gap-4 sm:grid-cols-[3.5rem_1fr]">
                 <span className="font-mono text-sm text-zinc-500">{String(i + 1).padStart(2, "0")}</span>
                 <div>
                   <h3 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{project.title}</h3>
@@ -95,24 +95,29 @@ export default function Home() {
           </ul>
         </Section>
 
-        <Section id="contact" className="pb-40">
+        <Section id="contact" stop={false} glow className="pb-40">
           <div className="text-center">
-            <div data-squiggle="end" className="mx-auto h-px w-px" />
-            <SectionLabel>Contact</SectionLabel>
-            <h2 className="text-5xl font-semibold tracking-tight text-white sm:text-7xl">Let&apos;s talk.</h2>
-            <p className="mx-auto mt-6 max-w-md text-lg text-zinc-400">
-              The line ends here. Reach out any way you like.
-            </p>
+            <div data-trail-end className="mx-auto h-px w-px" />
+            <div className="mt-10">
+              <SectionLabel>Contact</SectionLabel>
+            </div>
+            <h2 className="text-4xl font-semibold tracking-tight text-white sm:text-6xl">{contactHeading.title}</h2>
+            <p className="mx-auto mt-6 max-w-md text-lg text-zinc-400">{contactHeading.subtitle}</p>
             <ul className="mx-auto mt-14 flex max-w-2xl flex-wrap justify-center gap-3 text-left">
-              {contactLinks.map((link) => (
-                <li key={link.label} className="w-full sm:w-[calc(50%-0.375rem)]">
+              {contactLinks.map(({ label, value, href, icon: Icon }) => (
+                <li key={label} className="w-full sm:w-[calc(50%-0.375rem)]">
                   <a
-                    href={link.href}
-                    {...(link.href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
-                    className="group flex flex-col rounded-2xl border border-white/10 px-5 py-4 transition-colors hover:border-[var(--accent)]/60 hover:bg-white/[0.03]"
+                    href={href}
+                    {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
+                    className="group flex items-center gap-4 rounded-2xl border border-white/10 px-5 py-4 transition-colors hover:border-[var(--accent)]/60 hover:bg-white/[0.03]"
                   >
-                    <span className="text-xs uppercase tracking-[0.2em] text-zinc-500">{link.label}</span>
-                    <span className="mt-1 truncate text-white">{link.value}</span>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5 text-zinc-300 transition-colors group-hover:bg-[var(--accent)] group-hover:text-black">
+                      <Icon aria-hidden className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs uppercase tracking-[0.2em] text-zinc-500">{label}</span>
+                      <span className="mt-0.5 block truncate text-white">{value}</span>
+                    </span>
                   </a>
                 </li>
               ))}
@@ -121,15 +126,21 @@ export default function Home() {
         </Section>
       </main>
 
-      <footer className="relative z-10 pb-10 text-center text-xs text-zinc-600">
-        © {site.name}
-      </footer>
+      <footer className="relative z-10 pb-10 text-center text-xs text-zinc-600">© {site.name}</footer>
     </>
   );
 }
 
+// Section labels warm up from grey to the accent color as the trail reaches them.
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="mb-10 text-sm uppercase tracking-[0.3em] text-[var(--accent)]">{children}</p>;
+  return (
+    <p
+      className="mb-10 text-sm uppercase tracking-[0.3em]"
+      style={{ color: "color-mix(in srgb, var(--accent) calc(var(--reach, 1) * 100%), #52525b)" }}
+    >
+      {children}
+    </p>
+  );
 }
 
 function ProjectLink({ href, children }: { href: string; children: React.ReactNode }) {
@@ -143,14 +154,6 @@ function ProjectLink({ href, children }: { href: string; children: React.ReactNo
       {children} ↗
     </a>
   );
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
 }
 
 function prettyUrl(url: string) {
