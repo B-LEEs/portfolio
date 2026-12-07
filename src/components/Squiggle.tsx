@@ -63,13 +63,14 @@ export function Squiggle() {
       let d = `M ${prev[0]} ${prev[1]}`;
       const points: Point[] = [];
 
-      stopEls.forEach((el, i) => {
+      stopEls.forEach((el) => {
         const o = offsetWithin(el, container);
         const left = o.left;
         const right = o.left + el.offsetWidth;
         const top = o.top;
         const bottom = o.top + el.offsetHeight;
-        const onLeft = mobile || i % 2 === 0;
+        // The trail runs down the outer edge: left of a left-hand section, right of a right-hand one.
+        const onLeft = mobile || el.dataset.trailStop !== "right";
         const lane = onLeft ? left - Math.min(72, left * 0.5) : right + Math.min(72, (width - right) * 0.5);
         d += connect(prev, [lane, top], amp);
         d += lanePath(lane, top, bottom, amp);

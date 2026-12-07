@@ -58,29 +58,29 @@ export default function Home() {
           </div>
         </Section>
 
-        <Section id="about">
+        <Section id="about" align="left">
           <SectionLabel>About me</SectionLabel>
-          <div className="space-y-10">
+          <div className="space-y-8">
             {about.map((paragraph, i) => (
               <RevealText
                 key={i}
                 text={paragraph}
-                className="text-3xl font-medium leading-snug tracking-tight text-white sm:text-5xl sm:leading-tight"
+                className="text-2xl font-medium leading-snug tracking-tight text-white sm:text-3xl"
               />
             ))}
           </div>
         </Section>
 
-        <Section id="projects">
+        <Section id="projects" align="right">
           <SectionLabel>Projects</SectionLabel>
-          <ul className="space-y-16">
+          <ul className="space-y-12">
             {projects.map((project, i) => (
-              <li key={project.title} className="grid gap-4 sm:grid-cols-[3.5rem_1fr]">
-                <span className="font-mono text-sm text-zinc-500">{String(i + 1).padStart(2, "0")}</span>
+              <li key={project.title} className="grid gap-3 sm:grid-cols-[2.5rem_1fr]">
+                <span className="pt-1 font-mono text-xs text-zinc-500">{String(i + 1).padStart(2, "0")}</span>
                 <div>
-                  <h3 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{project.title}</h3>
-                  <RevealText text={project.description} className="mt-3 text-lg leading-relaxed text-white sm:text-xl" />
-                  <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <h3 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">{project.title}</h3>
+                  <RevealText text={project.description} className="mt-2 text-base leading-relaxed text-white sm:text-lg" />
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
                     {project.tech.map((t) => (
                       <span key={t} className="rounded-full border border-white/10 px-3 py-1 text-xs text-zinc-400">
                         {t}
@@ -101,9 +101,9 @@ export default function Home() {
             <div className="mt-10">
               <SectionLabel>Contact</SectionLabel>
             </div>
-            <h2 className="text-4xl font-semibold tracking-tight text-white sm:text-6xl">{contactHeading.title}</h2>
-            <p className="mx-auto mt-6 max-w-md text-lg text-zinc-400">{contactHeading.subtitle}</p>
-            <ul className="mx-auto mt-14 flex max-w-2xl flex-wrap justify-center gap-3 text-left">
+            <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl">{contactHeading.title}</h2>
+            <p className="mx-auto mt-5 max-w-md text-base text-zinc-400">{contactHeading.subtitle}</p>
+            <ul className="mx-auto mt-12 flex max-w-2xl flex-wrap justify-center gap-3 text-left">
               {contactLinks.map(({ label, value, href, icon: Icon }) => (
                 <li key={label} className="w-full sm:w-[calc(50%-0.375rem)]">
                   <a
@@ -135,7 +135,7 @@ export default function Home() {
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <p
-      className="mb-10 text-sm uppercase tracking-[0.3em]"
+      className="mb-8 text-xs uppercase tracking-[0.3em]"
       style={{ color: "color-mix(in srgb, var(--accent) calc(var(--reach, 1) * 100%), #52525b)" }}
     >
       {children}

@@ -12,6 +12,7 @@ export function Section({
   children,
   stop = true,
   glow = stop,
+  align = "center",
   className = "",
   innerClassName = "",
 }: {
@@ -19,6 +20,8 @@ export function Section({
   children: ReactNode;
   stop?: boolean;
   glow?: boolean;
+  // Which side of the page the section sits on. The trail runs down the outer edge.
+  align?: "left" | "right" | "center";
   className?: string;
   innerClassName?: string;
 }) {
@@ -52,21 +55,29 @@ export function Section({
       ref={ref}
       className={`relative z-10 flex min-h-screen flex-col justify-center py-32 pl-16 pr-6 sm:px-24 ${className}`}
     >
-      <motion.div
-        ref={innerRef}
-        {...(stop ? { "data-trail-stop": "" } : {})}
-        style={style}
-        className={`relative mx-auto w-full max-w-3xl ${innerClassName}`}
-      >
-        {glow && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -inset-x-12 -inset-y-16 -z-10 rounded-[3rem] bg-[radial-gradient(ellipse_at_top,var(--accent)_0%,transparent_70%)]"
-            style={{ opacity: "calc(var(--reach) * 0.07)" }}
-          />
-        )}
-        {children}
-      </motion.div>
+      <div className="mx-auto w-full max-w-6xl">
+        <motion.div
+          ref={innerRef}
+          {...(stop ? { "data-trail-stop": align } : {})}
+          style={style}
+          className={`relative w-full ${alignClass[align]} ${innerClassName}`}
+        >
+          {glow && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -inset-x-10 -inset-y-14 -z-10 rounded-[3rem] bg-[radial-gradient(ellipse_at_top,var(--accent)_0%,transparent_70%)]"
+              style={{ opacity: "calc(var(--reach) * 0.07)" }}
+            />
+          )}
+          {children}
+        </motion.div>
+      </div>
     </section>
   );
 }
+
+const alignClass = {
+  left: "max-w-xl sm:mr-auto",
+  right: "max-w-xl sm:ml-auto",
+  center: "mx-auto max-w-2xl",
+};
