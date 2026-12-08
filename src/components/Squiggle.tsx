@@ -13,13 +13,17 @@ import { useEffect, useRef, useState } from "react";
 // The trail. It starts at [data-trail-start], visits every [data-trail-stop] (running down a lane
 // beside it, never through its text), swings across the empty space between sections, and ends at
 // [data-trail-end]. It draws itself as you scroll: the head is bright, the trail behind it dilutes.
-// At the top of the page the glowing dot isn't on the trail yet: it drifts freely around where it
-// was born, and glides onto the trail once the visitor starts scrolling.
+// At the top of the page there is no trail yet, only the glowing dot drifting freely where it was
+// born. When the visitor starts scrolling, the trail begins from wherever the dot is at that moment
+// and the dot travels along it. Back at the top, it lets go and drifts again.
 
 type Layout = { width: number; height: number; d: string };
 type Point = { x: number; y: number };
 type Table = { total: number; lens: number[]; ys: number[]; stops: number[] };
 type Tip = { x: number; y: number; len: number };
+// Where the dot let go of its drift, so the first stretch of trail starts there and still reaches
+// the first section when the line's head would have.
+type Release = { y0: number; off: number; until: number };
 
 // The line's head sits this far down the screen; sections light up when their top reaches it.
 export const TRAIL_HEAD = 0.6;
@@ -34,6 +38,12 @@ export function Squiggle() {
   const tableRef = useRef<Table | null>(null);
   const trailRef = useRef<SVGPathElement>(null);
   const tipBase = useRef<Tip | null>(null);
+  const startRef = useRef<Point | null>(null); // the trail's start, once the dot has let go
+  const anchorRef = useRef<Point | null>(null); // where the drifting dot drifts around
+  const releaseRef = useRef<Release | null>(null);
+  const freeRef = useRef(true);
+  const firstStopY = useRef(0);
+  const measureRef = useRef<() => void>(() => {});
   const [layout, setLayout] = useState<Layout | null>(null);
   const [stops, setStops] = useState<Point[]>([]);
   const reduce = useReducedMotion() ?? false;
@@ -43,43 +53,66 @@ export function Squiggle() {
   const drawn = useSpring(target, { stiffness: 140, damping: 32, restDelta: 0.0005 });
   const full = useMotionValue(1);
 
-  useMotionValueEvent(scrollY, "change", () => target.set(progressFor(tableRef.current)));
+  useMotionValueEvent(scrollY, "change", () =>
+    target.set(progressFor(tableRef.current, freeRef.current && !reduce, releaseRef.current)),
+  );
   useMotionValueEvent(drawn, "change", (v) => {
     tipBase.current = paint(tableRef.current, v, trackRef.current, headRef.current, stopRefs.current, false);
   });
 
-  // The dot: free at the top of the page, on the trail everywhere else.
+  // The dot: drifting freely at the top of the page, riding the trail everywhere else.
   useEffect(() => {
     if (reduce) return;
     let frame = 0;
     let last = performance.now();
-    let freedom = 1; // 1 = drifting freely, 0 = riding the trail
-    let clock = 0; // seconds the dot has been free to drift since it was born
+    let clock = 0; // seconds the dot has been drifting
+    let lastFreeScroll = 0;
+    const root = document.documentElement;
+
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const born = document.documentElement.dataset.intro !== "playing";
-      const want = window.scrollY < 4 ? 1 : 0;
-      // Let go of the trail slowly; catch it quickly once the visitor scrolls.
-      freedom += (want - freedom) * (1 - Math.exp(-dt * (want ? 0.9 : 5)));
-      if (born) clock += dt;
-
-      const base = tipBase.current;
       const tip = tipRef.current;
-      if (base && tip) {
-        const { x, y } = drift(clock, window.innerWidth, window.innerHeight);
-        tip.setAttribute("transform", `translate(${base.x + x * freedom} ${base.y + y * freedom})`);
-        tip.style.opacity = base.len > 1 || freedom > 0.01 ? "1" : "0";
-        // While the dot wanders, the line waits for it.
-        const line = `${Math.max(0, 1 - freedom * 1.4)}`;
-        if (headRef.current) headRef.current.style.opacity = line;
-        if (trailRef.current) trailRef.current.style.opacity = line;
+      const scroll = window.scrollY;
+
+      if (freeRef.current) {
+        const anchor = anchorRef.current;
+        if (root.dataset.intro !== "playing") clock += dt;
+        const offset = drift(clock, window.innerWidth, window.innerHeight);
+        const here = anchor ? { x: anchor.x + offset.x, y: anchor.y + offset.y } : null;
+        if (here && root.dataset.intro === "done" && scroll >= 4) {
+          // The visitor started scrolling: the trail begins right where the dot is.
+          freeRef.current = false;
+          startRef.current = here;
+          const y0 = lastFreeScroll + window.innerHeight * TRAIL_HEAD;
+          releaseRef.current = { y0, off: here.y - y0, until: firstStopY.current };
+          tipBase.current = { ...here, len: 0 };
+          target.jump(0);
+          drawn.jump(0);
+          measureRef.current();
+        } else {
+          lastFreeScroll = scroll;
+          if (here && tip) tip.setAttribute("transform", `translate(${here.x} ${here.y})`);
+        }
+      } else if (scroll < 4 && drawn.get() * (tableRef.current?.total ?? 0) < 2 && tipBase.current) {
+        // Back at the very top with the dot at the trail's start: let it drift again from there.
+        anchorRef.current = { x: tipBase.current.x, y: tipBase.current.y };
+        clock = 0;
+        freeRef.current = true;
+      } else if (tip && tipBase.current) {
+        tip.setAttribute("transform", `translate(${tipBase.current.x} ${tipBase.current.y})`);
       }
+
+      if (tip) tip.style.opacity = "1";
+      // No line while the dot drifts.
+      const line = freeRef.current ? "0" : "1";
+      if (headRef.current) headRef.current.style.opacity = line;
+      if (trailRef.current) trailRef.current.style.opacity = line;
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [reduce]);
+  }, [reduce, target, drawn]);
 
   // Measure the page and build the route.
   useEffect(() => {
@@ -97,7 +130,10 @@ export function Squiggle() {
       const amp = mobile ? 5 : 9;
       const s = offsetWithin(start, container);
       const e = offsetWithin(end, container);
-      let prev: [number, number] = [s.left + start.offsetWidth / 2, s.top + start.offsetHeight];
+      const born: Point = { x: s.left + start.offsetWidth / 2, y: s.top };
+      if (!anchorRef.current) anchorRef.current = born;
+      const from = startRef.current ?? born;
+      let prev: [number, number] = [from.x, from.y];
       let d = `M ${prev[0]} ${prev[1]}`;
       const points: Point[] = [];
 
@@ -120,10 +156,12 @@ export function Squiggle() {
       d += connect(prev, endPoint, amp);
       points.push({ x: endPoint[0], y: endPoint[1] });
 
+      firstStopY.current = points[0].y;
       setStops(points);
       setLayout({ width, height: container.scrollHeight, d });
     };
 
+    measureRef.current = measure;
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(container);
@@ -149,7 +187,7 @@ export function Squiggle() {
     }
     const table: Table = { total, lens, ys, stops: stops.map((p) => lengthAtY(lens, ys, p.y)) };
     tableRef.current = table;
-    target.set(reduce ? 1 : progressFor(table));
+    target.set(reduce ? 1 : progressFor(table, freeRef.current, releaseRef.current));
     tipBase.current = paint(table, reduce ? 1 : drawn.get(), path, headRef.current, stopRefs.current, reduce);
   }, [layout, stops, reduce, target, drawn]);
 
@@ -268,10 +306,16 @@ function drift(t: number, width: number, height: number) {
   return { x: x * start, y: y * start };
 }
 
-function progressFor(table: Table | null) {
-  if (!table) return 0;
-  const headY = window.scrollY + window.innerHeight * TRAIL_HEAD;
-  return lengthAtY(table.lens, table.ys, headY) / table.total;
+function progressFor(table: Table | null, free: boolean, release: Release | null) {
+  if (!table || free) return 0;
+  let y = window.scrollY + window.innerHeight * TRAIL_HEAD;
+  if (release) {
+    // Start from the dot, then ease the offset away so the head is back in step by the first section.
+    const span = release.until - release.y0;
+    const k = span > 0 ? Math.min(1, Math.max(0, 1 - (y - release.y0) / span)) : 0;
+    y += release.off * k;
+  }
+  return lengthAtY(table.lens, table.ys, y) / table.total;
 }
 
 // The route only ever moves downward, so y -> length is a simple lookup.

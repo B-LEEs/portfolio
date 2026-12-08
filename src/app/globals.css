@@ -25,39 +25,58 @@ body {
   color: var(--foreground);
 }
 
-/* Nebulae: very faint clouds in the trail's colors, drifting behind the stars. */
+/* Nebulae: faint clouds in the trail's colors, slowly drifting, turning and breathing.
+   Each layer is twice the screen in each direction (see Cosmos), so no edge ever shows. */
 .cosmos-nebula {
   background:
-    /* Twice the screen in each direction (see Cosmos), so no edge shows while the opening spins it. */
-    radial-gradient(ellipse 30% 22.5% at 34% 36%, rgb(255 122 69 / 0.07), transparent 70%),
-    radial-gradient(ellipse 27.5% 25% at 67.5% 55%, rgb(178 141 255 / 0.08), transparent 70%),
-    radial-gradient(ellipse 22.5% 17.5% at 45% 72.5%, rgb(90 120 255 / 0.05), transparent 70%);
-  animation: nebula-drift 40s ease-in-out infinite alternate;
+    radial-gradient(ellipse 30% 22.5% at 34% 36%, rgb(255 122 69 / 0.08), transparent 70%),
+    radial-gradient(ellipse 22.5% 17.5% at 45% 72.5%, rgb(90 120 255 / 0.06), transparent 70%);
+  animation: nebula-a 26s ease-in-out infinite alternate;
 }
-@keyframes nebula-drift {
-  to {
-    transform: scale(1.12) translate(-2%, 1.5%);
-  }
+.cosmos-nebula-2 {
+  background:
+    radial-gradient(ellipse 27.5% 25% at 67.5% 55%, rgb(178 141 255 / 0.09), transparent 70%),
+    radial-gradient(ellipse 15% 12% at 58% 30%, rgb(255 160 200 / 0.05), transparent 70%);
+  animation: nebula-b 34s ease-in-out infinite alternate;
+}
+@keyframes nebula-a {
+  0% { transform: rotate(0deg) scale(1) translate(0, 0); opacity: 0.8; }
+  50% { opacity: 1; }
+  100% { transform: rotate(6deg) scale(1.15) translate(-3%, 2%); opacity: 0.75; }
+}
+@keyframes nebula-b {
+  0% { transform: rotate(0deg) scale(1.05) translate(0, 0); opacity: 1; }
+  50% { opacity: 0.7; }
+  100% { transform: rotate(-8deg) scale(0.95) translate(3%, -2%); opacity: 1; }
 }
 
-/* The intro: the page waits, invisible, while the black hole collapses, then fades in.
-   If the intro's script never runs, the page appears on its own after a few seconds. */
+/* The opening works like a loading screen: the page is invisible while it plays, fades in as it
+   ends, and can't be scrolled until it's over. If its script never runs, the page frees itself
+   after a few seconds. */
+html[data-intro="playing"],
+html[data-intro="ready"] {
+  overflow: hidden;
+  animation: intro-unlock 0s 5s forwards;
+}
+@keyframes intro-unlock {
+  to {
+    overflow: visible;
+  }
+}
+html {
+  scrollbar-gutter: stable;
+}
 [data-intro-hide] {
   transition: opacity 1.1s ease;
 }
 html[data-intro="playing"] [data-intro-hide] {
   opacity: 0;
-  animation: intro-failsafe 0s 7s forwards;
+  animation: intro-failsafe 0s 5s forwards;
 }
 @keyframes intro-failsafe {
   to {
     opacity: 1;
   }
-}
-
-::selection {
-  background: var(--accent);
-  color: #000;
 }
 
 /* Trail waypoints: dim rings until the line reaches them, then they fill and glow. */
@@ -82,7 +101,8 @@ html[data-intro="playing"] [data-intro-hide] {
   html {
     scroll-behavior: auto;
   }
-  .cosmos-nebula {
+  .cosmos-nebula,
+  .cosmos-nebula-2 {
     animation: none;
   }
 }

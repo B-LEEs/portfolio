@@ -19,9 +19,10 @@ export const metadata: Metadata = {
   description: site.description,
 };
 
-// Runs before the first paint: decides whether the black hole intro plays, so the page never
+// Runs before the first paint: decides whether the opening plays, so the page never
 // flashes into view first. With reduced motion, or a link to a section (#about), it doesn't.
-const introScript = `try{var d=document.documentElement;d.dataset.intro=(matchMedia("(prefers-reduced-motion: reduce)").matches||location.hash)?"done":"playing"}catch(e){}`;
+// When it plays, the page always starts at the top, like a fresh load.
+const introScript = `try{var d=document.documentElement,p=!(matchMedia("(prefers-reduced-motion: reduce)").matches||location.hash);d.dataset.intro=p?"playing":"done";if(p)history.scrollRestoration="manual"}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
