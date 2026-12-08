@@ -87,7 +87,7 @@ export default function Home() {
                       </span>
                     ))}
                     {project.repo && <ProjectLink href={project.repo}>Code</ProjectLink>}
-                    {project.live && <ProjectLink href={project.live}>Live</ProjectLink>}
+                    {project.live && <ProjectLink href={project.live}>Live site</ProjectLink>}
                   </div>
                 </div>
               </li>
