@@ -57,7 +57,8 @@ export function Squiggle() {
     target.set(progressFor(tableRef.current, freeRef.current && !reduce, releaseRef.current)),
   );
   useMotionValueEvent(drawn, "change", (v) => {
-    tipBase.current = paint(tableRef.current, v, trackRef.current, headRef.current, stopRefs.current, false);
+    tipBase.current =
+      paint(tableRef.current, v, trackRef.current, headRef.current, stopRefs.current, false) ?? tipBase.current;
   });
 
   // The dot: drifting freely at the top of the page, riding the trail everywhere else.
@@ -69,43 +70,65 @@ export function Squiggle() {
     let lastFreeScroll = 0;
     const root = document.documentElement;
 
+    let shown: Point | null = null; // where the dot was last drawn
+    const place = (p: Point) => {
+      shown = p;
+      tipRef.current?.setAttribute("transform", `translate(${p.x} ${p.y})`);
+    };
+
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const tip = tipRef.current;
       const scroll = window.scrollY;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
 
       if (freeRef.current) {
         const anchor = anchorRef.current;
         if (root.dataset.intro !== "playing") clock += dt;
-        const offset = drift(clock, window.innerWidth, window.innerHeight);
-        const here = anchor ? { x: anchor.x + offset.x, y: anchor.y + offset.y } : null;
+        let here: Point | null = null;
+        if (anchor) {
+          // It drifts around a center that eases from where it let go to the middle of the screen,
+          // and the drift is never wider than the screen allows, so it always stays in view.
+          const k = smooth(Math.min(1, clock / 3));
+          const cx = anchor.x + (w / 2 - anchor.x) * k;
+          const cy = anchor.y + (scroll + h / 2 - anchor.y) * k;
+          const offset = drift(clock, w, h);
+          const margin = 24;
+          here = {
+            x: Math.min(w - margin, Math.max(margin, cx + offset.x)),
+            y: Math.min(scroll + h - margin, Math.max(scroll + 72, cy + offset.y)),
+          };
+        }
         if (here && root.dataset.intro === "done" && scroll >= 4) {
-          // The visitor started scrolling: the trail begins right where the dot is.
+          // The visitor started scrolling: the trail is rebuilt to begin right where the dot is.
+          // Until that new route is measured, there is no line at all, so the old one never flashes.
           freeRef.current = false;
           startRef.current = here;
-          const y0 = lastFreeScroll + window.innerHeight * TRAIL_HEAD;
+          const y0 = lastFreeScroll + h * TRAIL_HEAD;
           releaseRef.current = { y0, off: here.y - y0, until: firstStopY.current };
+          tableRef.current = null;
           tipBase.current = { ...here, len: 0 };
           target.jump(0);
           drawn.jump(0);
           measureRef.current();
         } else {
           lastFreeScroll = scroll;
-          if (here && tip) tip.setAttribute("transform", `translate(${here.x} ${here.y})`);
+          if (here) place(here);
         }
-      } else if (scroll < 4 && drawn.get() * (tableRef.current?.total ?? 0) < 2 && tipBase.current) {
-        // Back at the very top with the dot at the trail's start: let it drift again from there.
-        anchorRef.current = { x: tipBase.current.x, y: tipBase.current.y };
+      } else if (scroll < 4) {
+        // Back at the very top: the line goes at once and the dot drifts again from where it is.
+        anchorRef.current = shown ?? (tipBase.current && { x: tipBase.current.x, y: tipBase.current.y });
         clock = 0;
         freeRef.current = true;
-      } else if (tip && tipBase.current) {
-        tip.setAttribute("transform", `translate(${tipBase.current.x} ${tipBase.current.y})`);
+      } else if (tipBase.current) {
+        place(tipBase.current);
       }
 
       if (tip) tip.style.opacity = "1";
-      // No line while the dot drifts.
-      const line = freeRef.current ? "0" : "1";
+      // No line while the dot drifts, or while its new route is being measured.
+      const line = freeRef.current || !tableRef.current ? "0" : "1";
       if (headRef.current) headRef.current.style.opacity = line;
       if (trailRef.current) trailRef.current.style.opacity = line;
       frame = requestAnimationFrame(loop);
@@ -297,13 +320,16 @@ function paint(
 // A slow, wandering drift: a few overlapping waves, so it never quite repeats. It starts from
 // rest at the dot's birthplace and eases into motion over the first couple of seconds.
 function drift(t: number, width: number, height: number) {
-  const ease = Math.min(1, t / 2.5);
-  const start = ease * ease * (3 - 2 * ease);
+  const start = smooth(Math.min(1, t / 2.5));
   const ax = Math.min(width * 0.3, 320);
   const ay = Math.min(height * 0.16, 130);
   const x = ax * (0.6 * Math.sin(t * 0.31) + 0.4 * Math.sin(t * 0.53)) + 3 * Math.sin(t * 2.1);
   const y = ay * (0.55 * Math.sin(t * 0.27) - 0.45 * Math.sin(t * 0.44)) + 3 * Math.cos(t * 1.7);
   return { x: x * start, y: y * start };
+}
+
+function smooth(x: number) {
+  return x * x * (3 - 2 * x);
 }
 
 function progressFor(table: Table | null, free: boolean, release: Release | null) {
