@@ -11,7 +11,7 @@ export function Section({
   id,
   children,
   stop = true,
-  glow = stop,
+  glow = false,
   align = "center",
   className = "",
   innerClassName = "",

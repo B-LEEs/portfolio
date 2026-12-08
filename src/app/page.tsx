@@ -1,5 +1,4 @@
-import type { IconType } from "react-icons";
-import { FiGithub, FiLinkedin, FiMail, FiPhone } from "react-icons/fi";
+import { PixelIcon, icons } from "@/components/PixelIcon";
 import { RevealText } from "@/components/RevealText";
 import { Section } from "@/components/Section";
 import { Squiggle } from "@/components/Squiggle";
@@ -13,25 +12,19 @@ const nav = [
 
 export default function Home() {
   const contactLinks = [
-    contact.email && { label: "Email", value: contact.email, href: `mailto:${contact.email}`, icon: FiMail },
-    contact.linkedin && { label: "LinkedIn", value: prettyUrl(contact.linkedin), href: contact.linkedin, icon: FiLinkedin },
-    contact.github && { label: "GitHub", value: prettyUrl(contact.github), href: contact.github, icon: FiGithub },
-    contact.phone && {
-      label: "Phone",
-      value: contact.phone,
-      href: `tel:${contact.phone.replace(/[^\d+]/g, "")}`,
-      icon: FiPhone,
-    },
-  ].filter(Boolean) as { label: string; value: string; href: string; icon: IconType }[];
+    contact.email && { label: "Email", value: contact.email, href: `mailto:${contact.email}`, icon: icons.mail },
+    contact.linkedin && { label: "LinkedIn", value: prettyUrl(contact.linkedin), href: contact.linkedin, icon: icons.linkedin },
+    contact.github && { label: "GitHub", value: prettyUrl(contact.github), href: contact.github, icon: icons.github },
+  ].filter(Boolean) as { label: string; value: string; href: string; icon: string[] }[];
 
   return (
     <>
-      <header data-intro-hide className="fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-[var(--background)] via-[var(--background)]/80 to-transparent">
+      <header data-intro-hide className="fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-[var(--background)] via-[var(--background)]/70 to-transparent">
         <nav className="mx-auto flex max-w-5xl items-center justify-end px-6 py-5 sm:px-12">
-          <ul className="flex gap-5 text-sm text-zinc-400 sm:gap-8">
+          <ul className="flex gap-5 font-mono text-xs uppercase text-muted sm:gap-8">
             {nav.map((item) => (
               <li key={item.href}>
-                <a href={item.href} className="transition-colors hover:text-white">
+                <a href={item.href} className="transition-colors hover:text-[var(--accent)]">
                   {item.label}
                 </a>
               </li>
@@ -52,11 +45,7 @@ export default function Home() {
           <SectionLabel>About me</SectionLabel>
           <div className="space-y-8">
             {about.map((paragraph, i) => (
-              <RevealText
-                key={i}
-                text={paragraph}
-                className="text-2xl font-medium leading-snug tracking-tight text-white sm:text-3xl"
-              />
+              <RevealText key={i} text={paragraph} className="text-2xl leading-snug text-[var(--foreground)] sm:text-3xl" />
             ))}
           </div>
         </Section>
@@ -66,13 +55,13 @@ export default function Home() {
           <ul className="space-y-12">
             {projects.map((project, i) => (
               <li key={project.title} className="grid gap-3 sm:grid-cols-[2.5rem_1fr]">
-                <span className="pt-1 font-mono text-xs text-zinc-500">{String(i + 1).padStart(2, "0")}</span>
+                <span className="pt-1 font-mono text-xs text-faint">{String(i + 1).padStart(2, "0")}</span>
                 <div>
-                  <h3 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">{project.title}</h3>
-                  <RevealText text={project.description} className="mt-2 text-base leading-relaxed text-white sm:text-lg" />
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <h3 className="text-2xl font-semibold text-[var(--foreground)] sm:text-3xl">{project.title}</h3>
+                  <RevealText text={project.description} className="mt-2 text-lg leading-relaxed text-[var(--foreground)] sm:text-xl" />
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
                     {project.tech.map((t) => (
-                      <span key={t} className="rounded-full border border-white/10 px-3 py-1 text-xs text-zinc-400">
+                      <span key={t} className="px-box px-3 py-1 font-mono text-[11px] uppercase text-muted">
                         {t}
                       </span>
                     ))}
@@ -85,28 +74,28 @@ export default function Home() {
           </ul>
         </Section>
 
-        <Section id="contact" stop={false} glow className="pb-40">
+        <Section id="contact" stop={false} className="pb-40">
           <div className="text-center">
             <div data-trail-end className="mx-auto h-px w-px" />
             <div className="mt-10">
               <SectionLabel>Contact</SectionLabel>
             </div>
-            <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl">{contactHeading.title}</h2>
-            <p className="mx-auto mt-5 max-w-md text-base text-zinc-400">{contactHeading.subtitle}</p>
-            <ul className="mx-auto mt-12 flex max-w-md lg:max-w-2xl flex-wrap justify-center gap-3 text-left">
-              {contactLinks.map(({ label, value, href, icon: Icon }) => (
-                <li key={label} className="w-full lg:w-[calc(50%-0.375rem)]">
+            <h2 className="text-4xl font-semibold text-[var(--foreground)] sm:text-6xl">{contactHeading.title}</h2>
+            <p className="mx-auto mt-5 max-w-md text-lg text-muted">{contactHeading.subtitle}</p>
+            <ul className="mx-auto mt-12 flex max-w-md flex-col gap-4 text-left">
+              {contactLinks.map(({ label, value, href, icon }) => (
+                <li key={label}>
                   <a
                     href={href}
                     {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
-                    className="group flex items-center gap-4 rounded-2xl border border-white/10 px-5 py-4 transition-colors hover:border-[var(--accent)]/60 hover:bg-white/[0.03]"
+                    className="px-box group flex items-center gap-4 px-5 py-4"
                   >
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5 text-zinc-300 transition-colors group-hover:bg-[var(--accent)] group-hover:text-black">
-                      <Icon aria-hidden className="h-[18px] w-[18px]" />
+                    <span className="grid h-11 w-11 shrink-0 place-items-center bg-[var(--accent-2)]/15 text-[var(--accent-2)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-[var(--background)]">
+                      <PixelIcon rows={icon} />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-xs uppercase tracking-[0.2em] text-zinc-500">{label}</span>
-                      <span className="mt-0.5 block break-words text-sm text-white sm:text-base">{value}</span>
+                      <span className="block font-mono text-[11px] uppercase text-faint">{label}</span>
+                      <span className="mt-0.5 block break-words text-base text-[var(--foreground)] sm:text-lg">{value}</span>
                     </span>
                   </a>
                 </li>
@@ -116,17 +105,19 @@ export default function Home() {
         </Section>
       </main>
 
-      <footer data-intro-hide className="relative z-10 pb-10 text-center text-xs text-zinc-600">© {site.name}</footer>
+      <footer data-intro-hide className="relative z-10 pb-10 text-center font-mono text-[11px] uppercase text-faint">
+        © {site.name}
+      </footer>
     </>
   );
 }
 
-// Section labels warm up from grey to the accent color as the trail reaches them.
+// Section labels warm up from dim purple to pink as the trail reaches them.
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <p
-      className="mb-8 text-xs uppercase tracking-[0.3em]"
-      style={{ color: "color-mix(in srgb, var(--accent) calc(var(--reach, 1) * 100%), #52525b)" }}
+      className="mb-8 font-mono text-xs uppercase tracking-[0.2em]"
+      style={{ color: "color-mix(in srgb, var(--accent) calc(var(--reach, 1) * 100%), #4a4170)" }}
     >
       {children}
     </p>
@@ -135,12 +126,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 function ProjectLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="rounded-full bg-white/10 px-3 py-1 text-xs text-white transition-colors hover:bg-white/20"
-    >
+    <a href={href} target="_blank" rel="noreferrer" className="px-btn px-3 py-1 font-mono text-[11px] uppercase">
       {children} ↗
     </a>
   );

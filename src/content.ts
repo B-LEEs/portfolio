@@ -50,5 +50,4 @@ export const contact = {
   email: "kimaninathan17@gmail.com",
   linkedin: "https://www.linkedin.com/in/nathan-kimani-69b59835a/",
   github: "https://github.com/Nathan-IMK",
-  phone: "+1 (929) 300-2093",
 };

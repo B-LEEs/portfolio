@@ -1,43 +1,43 @@
 "use client";
 
-import {
-  motion,
-  useMotionValue,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-} from "motion/react";
+import { useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { P, PX, bayer, set, sparkle, trailTip, type Frame } from "./pixel";
 
-// The trail. It starts at [data-trail-start], visits every [data-trail-stop] (running down a lane
-// beside it, never through its text), swings across the empty space between sections, and ends at
-// [data-trail-end]. It draws itself as you scroll: the head is bright, the trail behind it dilutes.
+// The trail, drawn as pixel art. It starts at [data-trail-start], visits every [data-trail-stop]
+// (running down a lane beside it, never through its text), swings across the empty space between
+// sections, and ends at [data-trail-end]. It draws itself as you scroll: a bright head right behind
+// the dot, a dimmer stream behind that, and a diamond lighting up at each section it reaches.
 // At the top of the page there is no trail yet, only the glowing dot drifting freely where it was
 // born. When the visitor starts scrolling, the trail begins from wherever the dot is at that moment
 // and the dot travels along it. Back at the top, it lets go and drifts again.
 
-type Layout = { width: number; height: number; d: string };
+type Layout = { d: string; height: number };
 type Point = { x: number; y: number };
-type Table = { total: number; lens: number[]; ys: number[]; stops: number[] };
-type Tip = { x: number; y: number; len: number };
+type Table = {
+  total: number;
+  lens: number[];
+  ys: number[];
+  stops: number[];
+  // The route sampled every STEP pixels along its length, for drawing.
+  sx: Float32Array;
+  sy: Float32Array;
+};
 // Where the dot let go of its drift, so the first stretch of trail starts there and still reaches
 // the first section when the line's head would have.
 type Release = { y0: number; off: number; until: number };
 
 // The line's head sits this far down the screen; sections light up when their top reaches it.
 export const TRAIL_HEAD = 0.6;
-const HEAD_PX = 260;
+const HEAD_PX = 220;
+const STEP = 1.5;
 
 export function Squiggle() {
   const svgRef = useRef<SVGSVGElement>(null);
   const trackRef = useRef<SVGPathElement>(null);
-  const headRef = useRef<SVGPathElement>(null);
-  const tipRef = useRef<SVGGElement>(null);
-  const stopRefs = useRef<(SVGGElement | null)[]>([]);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const tableRef = useRef<Table | null>(null);
-  const trailRef = useRef<SVGPathElement>(null);
-  const tipBase = useRef<Tip | null>(null);
+  const stopsRef = useRef<Point[]>([]);
   const startRef = useRef<Point | null>(null); // the trail's start, once the dot has let go
   const anchorRef = useRef<Point | null>(null); // where the drifting dot drifts around
   const releaseRef = useRef<Release | null>(null);
@@ -45,44 +45,53 @@ export function Squiggle() {
   const firstStopY = useRef(0);
   const measureRef = useRef<() => void>(() => {});
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [stops, setStops] = useState<Point[]>([]);
   const reduce = useReducedMotion() ?? false;
 
   const { scrollY } = useScroll();
   const target = useMotionValue(0);
   const drawn = useSpring(target, { stiffness: 140, damping: 32, restDelta: 0.0005 });
-  const full = useMotionValue(1);
 
   useMotionValueEvent(scrollY, "change", () =>
     target.set(progressFor(tableRef.current, freeRef.current && !reduce, releaseRef.current)),
   );
-  useMotionValueEvent(drawn, "change", (v) => {
-    tipBase.current =
-      paint(tableRef.current, v, trackRef.current, headRef.current, stopRefs.current, false) ?? tipBase.current;
-  });
 
-  // The dot: drifting freely at the top of the page, riding the trail everywhere else.
+  // Every frame: move the dot (drifting, or riding the trail) and draw the trail, waypoints and dot.
   useEffect(() => {
-    if (reduce) return;
-    let frame = 0;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const root = document.documentElement;
+    let raf = 0;
     let last = performance.now();
     let clock = 0; // seconds the dot has been drifting
     let lastFreeScroll = 0;
-    const root = document.documentElement;
+    let shown: Point | null = null; // where the dot was last drawn (page coordinates)
+    let image: ImageData | null = null;
+    let frame: Frame = { buf: new Uint32Array(0), w: 0, h: 0 };
+    if (reduce) freeRef.current = false;
 
-    let shown: Point | null = null; // where the dot was last drawn
-    const place = (p: Point) => {
-      shown = p;
-      tipRef.current?.setAttribute("transform", `translate(${p.x} ${p.y})`);
+    const size = () => {
+      const w = Math.ceil(window.innerWidth / PX);
+      const h = Math.ceil(window.innerHeight / PX);
+      canvas.width = w;
+      canvas.height = h;
+      canvas.style.width = `${w * PX}px`;
+      canvas.style.height = `${h * PX}px`;
+      image = ctx.createImageData(w, h);
+      frame = { buf: new Uint32Array(image.data.buffer), w, h };
     };
+    size();
+    window.addEventListener("resize", size);
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const tip = tipRef.current;
       const scroll = window.scrollY;
       const w = window.innerWidth;
       const h = window.innerHeight;
+      const table = tableRef.current;
+      const len = table ? (reduce ? table.total : drawn.get() * table.total) : 0;
+      const onTrail = table ? pointAt(table, len) : null;
 
       if (freeRef.current) {
         const anchor = anchorRef.current;
@@ -93,12 +102,14 @@ export function Squiggle() {
           // and the drift is never wider than the screen allows, so it always stays in view.
           const k = smooth(Math.min(1, clock / 3));
           const cx = anchor.x + (w / 2 - anchor.x) * k;
-          const cy = anchor.y + (scroll + h / 2 - anchor.y) * k;
+          // Measured against the scroll from while it was free, so a big first scroll can't drag it down.
+          const top = lastFreeScroll;
+          const cy = anchor.y + (top + h / 2 - anchor.y) * k;
           const offset = drift(clock, w, h);
           const margin = 24;
           here = {
             x: Math.min(w - margin, Math.max(margin, cx + offset.x)),
-            y: Math.min(scroll + h - margin, Math.max(scroll + 72, cy + offset.y)),
+            y: Math.min(top + h - margin, Math.max(top + 72, cy + offset.y)),
           };
         }
         if (here && root.dataset.intro === "done" && scroll >= 4) {
@@ -109,32 +120,46 @@ export function Squiggle() {
           const y0 = lastFreeScroll + h * TRAIL_HEAD;
           releaseRef.current = { y0, off: here.y - y0, until: firstStopY.current };
           tableRef.current = null;
-          tipBase.current = { ...here, len: 0 };
           target.jump(0);
           drawn.jump(0);
           measureRef.current();
         } else {
           lastFreeScroll = scroll;
-          if (here) place(here);
         }
-      } else if (scroll < 4) {
+        if (here) shown = here;
+      } else if (!reduce && scroll < 4) {
         // Back at the very top: the line goes at once and the dot drifts again from where it is.
-        anchorRef.current = shown ?? (tipBase.current && { x: tipBase.current.x, y: tipBase.current.y });
+        anchorRef.current = shown ?? onTrail;
         clock = 0;
         freeRef.current = true;
-      } else if (tipBase.current) {
-        place(tipBase.current);
+      } else if (onTrail) {
+        shown = onTrail;
       }
 
-      if (tip) tip.style.opacity = "1";
-      // No line while the dot drifts, or while its new route is being measured.
-      const line = freeRef.current || !tableRef.current ? "0" : "1";
-      if (headRef.current) headRef.current.style.opacity = line;
-      if (trailRef.current) trailRef.current.style.opacity = line;
-      frame = requestAnimationFrame(loop);
+      // Draw
+      frame.buf.fill(0);
+      const lineOn = !freeRef.current && table;
+      if (lineOn) drawTrail(frame, table, len, scroll, now / 1000);
+      if (table) {
+        stopsRef.current.forEach((p, i) =>
+          drawStop(frame, p, scroll, !!lineOn && len >= table.stops[i] - 2, now / 1000),
+        );
+      }
+      if (shown && !reduce) {
+        const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+        sparkle(frame, Math.round(shown.x / PX), Math.round((shown.y - scroll) / PX), 3 + Math.round(pulse * 2));
+        trailTip.x = shown.x;
+        trailTip.y = shown.y - scroll;
+        trailTip.known = true;
+      }
+      if (image) ctx.putImageData(image, 0, 0);
+      raf = requestAnimationFrame(loop);
     };
-    frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", size);
+    };
   }, [reduce, target, drawn]);
 
   // Measure the page and build the route.
@@ -180,8 +205,8 @@ export function Squiggle() {
       points.push({ x: endPoint[0], y: endPoint[1] });
 
       firstStopY.current = points[0].y;
-      setStops(points);
-      setLayout({ width, height: container.scrollHeight, d });
+      stopsRef.current = points;
+      setLayout({ d, height: container.scrollHeight });
     };
 
     measureRef.current = measure;
@@ -195,126 +220,124 @@ export function Squiggle() {
     };
   }, []);
 
-  // Once the path is on the page, map its length to page height so the head tracks the scroll.
+  // Once the route is on the page, sample it: page height -> length (so the head tracks the
+  // scroll), and points along it (for drawing).
   useEffect(() => {
     const path = trackRef.current;
     if (!path || !layout) return;
     const total = path.getTotalLength();
-    const samples = 800;
     const lens: number[] = [];
     const ys: number[] = [];
-    for (let i = 0; i <= samples; i++) {
-      const len = (total * i) / samples;
+    for (let i = 0; i <= 800; i++) {
+      const len = (total * i) / 800;
       lens.push(len);
       ys.push(path.getPointAtLength(len).y);
     }
-    const table: Table = { total, lens, ys, stops: stops.map((p) => lengthAtY(lens, ys, p.y)) };
+    const n = Math.ceil(total / STEP) + 1;
+    const sx = new Float32Array(n);
+    const sy = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const p = path.getPointAtLength(Math.min(total, i * STEP));
+      sx[i] = p.x;
+      sy[i] = p.y;
+    }
+    const stops = stopsRef.current.map((p) => lengthAtY(lens, ys, p.y));
+    const table: Table = { total, lens, ys, stops, sx, sy };
     tableRef.current = table;
     target.set(reduce ? 1 : progressFor(table, freeRef.current, releaseRef.current));
-    tipBase.current = paint(table, reduce ? 1 : drawn.get(), path, headRef.current, stopRefs.current, reduce);
-  }, [layout, stops, reduce, target, drawn]);
+  }, [layout, reduce, target]);
 
   return (
-    <svg
-      ref={svgRef}
-      aria-hidden
-      className="pointer-events-none absolute inset-0 z-0 h-full w-full"
-      width={layout?.width}
-      height={layout?.height}
-      viewBox={layout ? `0 0 ${layout.width} ${layout.height}` : undefined}
-      fill="none"
-    >
-      {layout && (
-        <>
-          <defs>
-            <linearGradient id="trail-gradient" x1="0" y1="0" x2="0" y2={layout.height} gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="var(--accent)" />
-              <stop offset="100%" stopColor="var(--accent-2)" />
-            </linearGradient>
-            <filter id="trail-glow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          {/* The whole route, invisible: only used to measure where the dot goes */}
-          <path ref={trackRef} d={layout.d} stroke="none" />
-
-          {/* The ground already covered: diluted */}
-          <motion.path
-            ref={trailRef}
-            d={layout.d}
-            stroke="url(#trail-gradient)"
-            strokeOpacity={0.3}
-            strokeWidth={2}
-            strokeLinecap="round"
-            style={{ pathLength: reduce ? full : drawn }}
-          />
-
-          {/* The head: a bright stretch right behind the dot */}
-          {!reduce && (
-            <path
-              ref={headRef}
-              d={layout.d}
-              stroke="url(#trail-gradient)"
-              strokeWidth={3}
-              strokeLinecap="round"
-              filter="url(#trail-glow)"
-              strokeDasharray="0 100000"
-            />
-          )}
-
-          {/* Waypoints: one where the trail meets each section */}
-          {stops.map((p, i) => (
-            <g
-              key={i}
-              ref={(el) => {
-                stopRefs.current[i] = el;
-              }}
-              transform={`translate(${p.x} ${p.y})`}
-              className="trail-stop"
-            >
-              <circle r={18} fill="var(--accent)" className="trail-stop-glow" />
-              <circle r={6} strokeWidth={1.5} className="trail-stop-ring" />
-            </g>
-          ))}
-
-          {!reduce && (
-            <g ref={tipRef} data-trail-tip style={{ opacity: 0 }}>
-              <circle r={12} fill="var(--accent-2)" opacity={0.2} />
-              <circle r={4.5} fill="white" />
-            </g>
-          )}
-        </>
-      )}
-    </svg>
+    <>
+      {/* The route itself is invisible: it's only measured. */}
+      <svg ref={svgRef} aria-hidden className="invisible pointer-events-none absolute left-0 top-0 h-px w-px overflow-visible">
+        {layout && <path ref={trackRef} d={layout.d} />}
+      </svg>
+      <canvas ref={canvasRef} aria-hidden className="pixelated pointer-events-none fixed left-0 top-0 z-0" />
+    </>
   );
 }
 
-// Draw the bright head, light up the waypoints that have been reached, and say where the dot belongs.
-function paint(
-  table: Table | null,
-  v: number,
-  track: SVGPathElement | null,
-  head: SVGPathElement | null,
-  stopEls: (SVGGElement | null)[],
-  reduce: boolean,
-): Tip | null {
-  if (!table || !track) return null;
-  const len = v * table.total;
-  if (head) {
-    const h = Math.min(len, HEAD_PX);
-    head.setAttribute("stroke-dasharray", `${h} ${table.total + HEAD_PX}`);
-    head.setAttribute("stroke-dashoffset", `${-(len - h)}`);
+function pointAt(table: Table, len: number): Point {
+  const i = Math.max(0, Math.min(table.sx.length - 1, Math.round(len / STEP)));
+  return { x: table.sx[i], y: table.sy[i] };
+}
+
+// The trail: a dim blue stream, brightening into an icy head right behind the dot.
+function drawTrail(f: Frame, table: Table, len: number, scroll: number, secs: number) {
+  const { sx, sy } = table;
+  const end = Math.min(sx.length - 1, Math.floor(len / STEP));
+  // The route only goes downward, so skip straight to the part that's on screen.
+  let i = firstAtOrBelow(sy, scroll - 20);
+  let lastX = -1;
+  let lastY = -1;
+  for (; i <= end; i++) {
+    const y = sy[i] - scroll;
+    if (y > f.h * PX + 20) break;
+    const px = Math.floor(sx[i] / PX);
+    const py = Math.floor(y / PX);
+    if (px === lastX && py === lastY) continue;
+    lastX = px;
+    lastY = py;
+    const behind = len - i * STEP;
+    if (behind < HEAD_PX) {
+      const k = behind / HEAD_PX;
+      set(f, px, py, k < 0.12 ? P.white : k < 0.45 ? P.ice : P.blue3);
+      // A dithered glow on both sides of the head
+      for (const [gx, gy] of [
+        [px - 1, py],
+        [px + 1, py],
+      ]) {
+        if (bayer(gx, gy) < (1 - k) * 0.9 && !f.buf[gy * f.w + gx]) set(f, gx, gy, P.blue2);
+      }
+    } else {
+      set(f, px, py, P.blue2);
+      if (bayer(px + 1, py) < 0.25) set(f, px + 1, py, P.blue1);
+      // Specks of dust glinting along the stream
+      const glint = (px * 7 + py * 13) % 29 === 0 && Math.sin(secs * 2 + px) > 0.3;
+      if (glint) set(f, px + 1, py, P.purple2);
+    }
   }
-  table.stops.forEach((stopLen, i) => {
-    stopEls[i]?.toggleAttribute("data-reached", reduce || len >= stopLen - 2);
-  });
-  const p = track.getPointAtLength(len);
-  return { x: p.x, y: p.y, len };
+}
+
+// A diamond where the trail meets each section: dim until reached, then pink with a twinkle.
+function drawStop(f: Frame, p: Point, scroll: number, reached: boolean, secs: number) {
+  const x = Math.round(p.x / PX);
+  const y = Math.round((p.y - scroll) / PX);
+  if (y < -10 || y > f.h + 10) return;
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const d = Math.abs(dx) + Math.abs(dy);
+      if (d > 3) continue;
+      if (!reached) {
+        if (d === 3) set(f, x + dx, y + dy, P.purple2);
+        else if (d < 3) set(f, x + dx, y + dy, P.space);
+        continue;
+      }
+      set(f, x + dx, y + dy, d === 3 ? P.blush : d === 0 ? P.white : P.pink);
+    }
+  }
+  if (reached) {
+    const arm = 4 + Math.round((0.5 + 0.5 * Math.sin(secs * 2.4 + p.y)) * 2);
+    for (let i = 4; i <= arm; i++) {
+      const color = i === 4 ? P.pink : P.magenta1;
+      set(f, x + i, y, color);
+      set(f, x - i, y, color);
+      set(f, x, y + i, color);
+      set(f, x, y - i, color);
+    }
+  }
+}
+
+function firstAtOrBelow(sy: Float32Array, y: number) {
+  let lo = 0;
+  let hi = sy.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sy[mid] < y) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
 // A slow, wandering drift: a few overlapping waves, so it never quite repeats. It starts from

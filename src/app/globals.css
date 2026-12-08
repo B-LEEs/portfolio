@@ -1,18 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --background: #09090b;
-  --foreground: #fafafa;
-  /* The squiggly line fades from --accent at the top to --accent-2 at the bottom. */
-  --accent: #ff7a45;
-  --accent-2: #b28dff;
+  /* Pixel-art space: deep navy, purples, icy blues and magenta. The trail and sky use the same
+     palette (src/components/pixel.ts). */
+  --background: #0b0820;
+  --foreground: #efe9ff;
+  --muted: #9c93c9;
+  --faint: #6d6496;
+  --accent: #f07ad8;
+  --accent-2: #6f8fe0;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --font-sans: var(--font-pixel);
+  --font-mono: var(--font-label);
 }
 
 html {
@@ -25,29 +30,44 @@ body {
   color: var(--foreground);
 }
 
-/* Nebulae: faint clouds in the trail's colors, slowly drifting, turning and breathing.
-   Each layer is twice the screen in each direction (see Cosmos), so no edge ever shows. */
-.cosmos-nebula {
-  background:
-    radial-gradient(ellipse 30% 22.5% at 34% 36%, rgb(255 122 69 / 0.08), transparent 70%),
-    radial-gradient(ellipse 22.5% 17.5% at 45% 72.5%, rgb(90 120 255 / 0.06), transparent 70%);
-  animation: nebula-a 26s ease-in-out infinite alternate;
+/* Canvases are drawn small and scaled up without smoothing, so every art pixel stays crisp. */
+.pixelated {
+  image-rendering: pixelated;
 }
-.cosmos-nebula-2 {
-  background:
-    radial-gradient(ellipse 27.5% 25% at 67.5% 55%, rgb(178 141 255 / 0.09), transparent 70%),
-    radial-gradient(ellipse 15% 12% at 58% 30%, rgb(255 160 200 / 0.05), transparent 70%);
-  animation: nebula-b 34s ease-in-out infinite alternate;
+
+/* Pixel frames: a border drawn on each side but not the corners, which gives the stepped
+   corners of pixel art. */
+.px-box {
+  --px-edge: #3b2d7f;
+  margin: 3px;
+  background: rgb(19 13 44 / 0.8);
+  box-shadow:
+    0 -3px 0 0 var(--px-edge),
+    0 3px 0 0 var(--px-edge),
+    -3px 0 0 0 var(--px-edge),
+    3px 0 0 0 var(--px-edge);
+  transition: box-shadow 0.15s steps(2), background-color 0.15s steps(2);
 }
-@keyframes nebula-a {
-  0% { transform: rotate(0deg) scale(1) translate(0, 0); opacity: 0.8; }
-  50% { opacity: 1; }
-  100% { transform: rotate(6deg) scale(1.15) translate(-3%, 2%); opacity: 0.75; }
+a.px-box:hover {
+  --px-edge: var(--accent);
+  background: rgb(42 31 92 / 0.85);
 }
-@keyframes nebula-b {
-  0% { transform: rotate(0deg) scale(1.05) translate(0, 0); opacity: 1; }
-  50% { opacity: 0.7; }
-  100% { transform: rotate(-8deg) scale(0.95) translate(3%, -2%); opacity: 1; }
+.px-btn {
+  margin: 3px;
+  color: var(--background);
+  background: var(--accent);
+  box-shadow:
+    0 -3px 0 0 var(--accent),
+    0 3px 0 0 #b5258f,
+    -3px 0 0 0 var(--accent),
+    3px 0 0 0 #b5258f,
+    3px 3px 0 0 #b5258f;
+}
+.px-btn:hover {
+  background: #fbd3f5;
+}
+.px-btn:active {
+  transform: translate(2px, 2px);
 }
 
 /* The opening works like a loading screen: the page is invisible while it plays, fades in as it
@@ -79,30 +99,9 @@ html[data-intro="playing"] [data-intro-hide] {
   }
 }
 
-/* Trail waypoints: dim rings until the line reaches them, then they fill and glow. */
-.trail-stop-ring {
-  fill: var(--background);
-  stroke: rgb(255 255 255 / 0.25);
-  transition: fill 0.5s ease, stroke 0.5s ease;
-}
-.trail-stop-glow {
-  opacity: 0;
-  transition: opacity 0.6s ease;
-}
-.trail-stop[data-reached] .trail-stop-ring {
-  fill: var(--accent);
-  stroke: #fff;
-}
-.trail-stop[data-reached] .trail-stop-glow {
-  opacity: 0.18;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .cosmos-nebula,
-  .cosmos-nebula-2 {
-    animation: none;
-  }
+
 }
