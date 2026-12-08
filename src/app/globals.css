@@ -28,9 +28,10 @@ body {
 /* Nebulae: very faint clouds in the trail's colors, drifting behind the stars. */
 .cosmos-nebula {
   background:
-    radial-gradient(ellipse 60% 45% at 18% 22%, rgb(255 122 69 / 0.07), transparent 70%),
-    radial-gradient(ellipse 55% 50% at 85% 60%, rgb(178 141 255 / 0.08), transparent 70%),
-    radial-gradient(ellipse 45% 35% at 40% 95%, rgb(90 120 255 / 0.05), transparent 70%);
+    /* Twice the screen in each direction (see Cosmos), so no edge shows while the opening spins it. */
+    radial-gradient(ellipse 30% 22.5% at 34% 36%, rgb(255 122 69 / 0.07), transparent 70%),
+    radial-gradient(ellipse 27.5% 25% at 67.5% 55%, rgb(178 141 255 / 0.08), transparent 70%),
+    radial-gradient(ellipse 22.5% 17.5% at 45% 72.5%, rgb(90 120 255 / 0.05), transparent 70%);
   animation: nebula-drift 40s ease-in-out infinite alternate;
 }
 @keyframes nebula-drift {
@@ -46,7 +47,7 @@ body {
 }
 html[data-intro="playing"] [data-intro-hide] {
   opacity: 0;
-  animation: intro-failsafe 0s 6s forwards;
+  animation: intro-failsafe 0s 7s forwards;
 }
 @keyframes intro-failsafe {
   to {

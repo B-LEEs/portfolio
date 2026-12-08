@@ -1,6 +1,5 @@
 import type { IconType } from "react-icons";
 import { FiGithub, FiLinkedin, FiMail, FiPhone } from "react-icons/fi";
-import { BlackHole } from "@/components/BlackHole";
 import { RevealText } from "@/components/RevealText";
 import { Section } from "@/components/Section";
 import { Squiggle } from "@/components/Squiggle";
@@ -27,7 +26,6 @@ export default function Home() {
 
   return (
     <>
-      <BlackHole />
       <header data-intro-hide className="fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-[var(--background)] via-[var(--background)]/80 to-transparent">
         <nav className="mx-auto flex max-w-5xl items-center justify-end px-6 py-5 sm:px-12">
           <ul className="flex gap-5 text-sm text-zinc-400 sm:gap-8">
@@ -45,19 +43,9 @@ export default function Home() {
       <main data-intro-hide className="relative overflow-x-clip">
         <Squiggle />
 
-        {/* Home: just the trailhead for now */}
+        {/* Home: empty for now. The glowing dot is born here, and the trail starts where it was born. */}
         <Section id="home" stop={false}>
-          <div className="flex flex-col items-center text-center">
-            <p className="text-xs uppercase tracking-[0.4em] text-zinc-500">Scroll to follow the trail</p>
-            <a
-              href="#about"
-              data-trail-start
-              aria-label="Start: scroll to About"
-              className="mt-8 grid h-12 w-12 place-items-center rounded-full border border-white/15 text-zinc-400 transition-colors hover:border-white/40 hover:text-white"
-            >
-              ↓
-            </a>
-          </div>
+          <div data-trail-start className="mx-auto h-px w-px" />
         </Section>
 
         <Section id="about" align="left">

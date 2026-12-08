@@ -13,10 +13,13 @@ import { useEffect, useRef, useState } from "react";
 // The trail. It starts at [data-trail-start], visits every [data-trail-stop] (running down a lane
 // beside it, never through its text), swings across the empty space between sections, and ends at
 // [data-trail-end]. It draws itself as you scroll: the head is bright, the trail behind it dilutes.
+// At the top of the page the glowing dot isn't on the trail yet: it drifts freely around where it
+// was born, and glides onto the trail once the visitor starts scrolling.
 
 type Layout = { width: number; height: number; d: string };
 type Point = { x: number; y: number };
 type Table = { total: number; lens: number[]; ys: number[]; stops: number[] };
+type Tip = { x: number; y: number; len: number };
 
 // The line's head sits this far down the screen; sections light up when their top reaches it.
 export const TRAIL_HEAD = 0.6;
@@ -29,6 +32,8 @@ export function Squiggle() {
   const tipRef = useRef<SVGGElement>(null);
   const stopRefs = useRef<(SVGGElement | null)[]>([]);
   const tableRef = useRef<Table | null>(null);
+  const trailRef = useRef<SVGPathElement>(null);
+  const tipBase = useRef<Tip | null>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [stops, setStops] = useState<Point[]>([]);
   const reduce = useReducedMotion() ?? false;
@@ -39,9 +44,42 @@ export function Squiggle() {
   const full = useMotionValue(1);
 
   useMotionValueEvent(scrollY, "change", () => target.set(progressFor(tableRef.current)));
-  useMotionValueEvent(drawn, "change", (v) =>
-    paint(tableRef.current, v, trackRef.current, headRef.current, tipRef.current, stopRefs.current, false),
-  );
+  useMotionValueEvent(drawn, "change", (v) => {
+    tipBase.current = paint(tableRef.current, v, trackRef.current, headRef.current, stopRefs.current, false);
+  });
+
+  // The dot: free at the top of the page, on the trail everywhere else.
+  useEffect(() => {
+    if (reduce) return;
+    let frame = 0;
+    let last = performance.now();
+    let freedom = 1; // 1 = drifting freely, 0 = riding the trail
+    let clock = 0; // seconds the dot has been free to drift since it was born
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const born = document.documentElement.dataset.intro !== "playing";
+      const want = window.scrollY < 4 ? 1 : 0;
+      // Let go of the trail slowly; catch it quickly once the visitor scrolls.
+      freedom += (want - freedom) * (1 - Math.exp(-dt * (want ? 0.9 : 5)));
+      if (born) clock += dt;
+
+      const base = tipBase.current;
+      const tip = tipRef.current;
+      if (base && tip) {
+        const { x, y } = drift(clock, window.innerWidth, window.innerHeight);
+        tip.setAttribute("transform", `translate(${base.x + x * freedom} ${base.y + y * freedom})`);
+        tip.style.opacity = base.len > 1 || freedom > 0.01 ? "1" : "0";
+        // While the dot wanders, the line waits for it.
+        const line = `${Math.max(0, 1 - freedom * 1.4)}`;
+        if (headRef.current) headRef.current.style.opacity = line;
+        if (trailRef.current) trailRef.current.style.opacity = line;
+      }
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [reduce]);
 
   // Measure the page and build the route.
   useEffect(() => {
@@ -112,7 +150,7 @@ export function Squiggle() {
     const table: Table = { total, lens, ys, stops: stops.map((p) => lengthAtY(lens, ys, p.y)) };
     tableRef.current = table;
     target.set(reduce ? 1 : progressFor(table));
-    paint(table, reduce ? 1 : drawn.get(), path, headRef.current, tipRef.current, stopRefs.current, reduce);
+    tipBase.current = paint(table, reduce ? 1 : drawn.get(), path, headRef.current, stopRefs.current, reduce);
   }, [layout, stops, reduce, target, drawn]);
 
   return (
@@ -141,19 +179,12 @@ export function Squiggle() {
             </filter>
           </defs>
 
-          {/* The whole route, barely there, so the trail ahead is hinted at */}
-          <path
-            ref={trackRef}
-            d={layout.d}
-            stroke="white"
-            strokeOpacity={0.07}
-            strokeWidth={1.5}
-            strokeDasharray="2 8"
-            strokeLinecap="round"
-          />
+          {/* The whole route, invisible: only used to measure where the dot goes */}
+          <path ref={trackRef} d={layout.d} stroke="none" />
 
           {/* The ground already covered: diluted */}
           <motion.path
+            ref={trailRef}
             d={layout.d}
             stroke="url(#trail-gradient)"
             strokeOpacity={0.3}
@@ -202,31 +233,39 @@ export function Squiggle() {
   );
 }
 
-// Draw the bright head, move the dot, and light up the waypoints that have been reached.
+// Draw the bright head, light up the waypoints that have been reached, and say where the dot belongs.
 function paint(
   table: Table | null,
   v: number,
   track: SVGPathElement | null,
   head: SVGPathElement | null,
-  tip: SVGGElement | null,
   stopEls: (SVGGElement | null)[],
   reduce: boolean,
-) {
-  if (!table) return;
+): Tip | null {
+  if (!table || !track) return null;
   const len = v * table.total;
   if (head) {
     const h = Math.min(len, HEAD_PX);
     head.setAttribute("stroke-dasharray", `${h} ${table.total + HEAD_PX}`);
     head.setAttribute("stroke-dashoffset", `${-(len - h)}`);
   }
-  if (tip && track) {
-    const p = track.getPointAtLength(len);
-    tip.setAttribute("transform", `translate(${p.x} ${p.y})`);
-    tip.style.opacity = len > 1 ? "1" : "0";
-  }
   table.stops.forEach((stopLen, i) => {
     stopEls[i]?.toggleAttribute("data-reached", reduce || len >= stopLen - 2);
   });
+  const p = track.getPointAtLength(len);
+  return { x: p.x, y: p.y, len };
+}
+
+// A slow, wandering drift: a few overlapping waves, so it never quite repeats. It starts from
+// rest at the dot's birthplace and eases into motion over the first couple of seconds.
+function drift(t: number, width: number, height: number) {
+  const ease = Math.min(1, t / 2.5);
+  const start = ease * ease * (3 - 2 * ease);
+  const ax = Math.min(width * 0.3, 320);
+  const ay = Math.min(height * 0.16, 130);
+  const x = ax * (0.6 * Math.sin(t * 0.31) + 0.4 * Math.sin(t * 0.53)) + 3 * Math.sin(t * 2.1);
+  const y = ay * (0.55 * Math.sin(t * 0.27) - 0.45 * Math.sin(t * 0.44)) + 3 * Math.cos(t * 1.7);
+  return { x: x * start, y: y * start };
 }
 
 function progressFor(table: Table | null) {
