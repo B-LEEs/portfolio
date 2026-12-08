@@ -81,7 +81,7 @@ export default function Home() {
               <SectionLabel>Contact</SectionLabel>
             </div>
             <h2 className="text-4xl font-semibold text-[var(--foreground)] sm:text-6xl">{contactHeading.title}</h2>
-            <p className="mx-auto mt-5 max-w-md text-lg text-muted">{contactHeading.subtitle}</p>
+            {contactHeading.subtitle && <p className="mx-auto mt-5 max-w-md text-lg text-muted">{contactHeading.subtitle}</p>}
             <ul className="mx-auto mt-12 flex max-w-md flex-col gap-4 text-left">
               {contactLinks.map(({ label, value, href, icon }) => (
                 <li key={label}>

@@ -39,10 +39,10 @@ export const projects: Project[] = [
   },
 ];
 
-// TODO: the heading and line at the end of the trail
+// The heading at the end of the trail. Leave the subtitle as "" to hide it.
 export const contactHeading = {
-  title: "Contact heading goes here",
-  subtitle: "A short line inviting people to reach out.",
+  title: "Get in touch!",
+  subtitle: "",
 };
 
 // Leave a field as "" to hide it on the site.
