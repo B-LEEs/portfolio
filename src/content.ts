@@ -2,7 +2,7 @@
 // Lines marked TODO are stand-ins waiting for your real details.
 
 export const site = {
-  // Shown on the home screen and in the footer.
+  // Shown at the top of the About section and in the footer.
   name: "Nathan Kimani",
   // TODO: what the browser tab says
   title: "Portfolio",

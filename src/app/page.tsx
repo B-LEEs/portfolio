@@ -36,20 +36,14 @@ export default function Home() {
       <main data-intro-hide className="relative overflow-x-clip">
         <Squiggle />
 
-        {/* Home: the name on the left, the galaxy on the right. The glowing dot is born in the galaxy. */}
-        <Section id="home" stop={false} align="left">
-          <h1 className="pixel-shadow mt-[38vh] text-6xl font-bold leading-[0.95] text-[var(--foreground)] sm:text-8xl md:mt-0">
-            {site.name.split(" ").map((part) => (
-              <span key={part} className="block">
-                {part}
-              </span>
-            ))}
-          </h1>
-          <div data-trail-start className="h-px w-px" />
+        {/* Home: just the galaxy. The glowing dot is born in it. */}
+        <Section id="home" stop={false}>
+          <div data-trail-start className="mx-auto h-px w-px" />
         </Section>
 
         <Section id="about" align="left">
           <SectionLabel>About me</SectionLabel>
+          <h1 className="pixel-shadow mb-10 text-5xl font-bold leading-none text-[var(--foreground)] sm:text-6xl">{site.name}</h1>
           <div className="space-y-8">
             {about.map((paragraph, i) => (
               <RevealText key={i} text={paragraph} className="text-2xl leading-snug text-[var(--foreground)] sm:text-3xl" />
