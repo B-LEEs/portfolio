@@ -35,6 +35,13 @@ body {
   image-rendering: pixelated;
 }
 
+/* A hard pixel drop shadow for big headings */
+.pixel-shadow {
+  text-shadow:
+    3px 3px 0 #3b2d7f,
+    6px 6px 0 #1b1340;
+}
+
 /* Pixel frames: a border drawn on each side but not the corners, which gives the stepped
    corners of pixel art. */
 .px-box {
