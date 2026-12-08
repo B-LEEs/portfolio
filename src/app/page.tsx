@@ -103,9 +103,9 @@ export default function Home() {
             </div>
             <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl">{contactHeading.title}</h2>
             <p className="mx-auto mt-5 max-w-md text-base text-zinc-400">{contactHeading.subtitle}</p>
-            <ul className="mx-auto mt-12 flex max-w-2xl flex-wrap justify-center gap-3 text-left">
+            <ul className="mx-auto mt-12 flex max-w-md lg:max-w-2xl flex-wrap justify-center gap-3 text-left">
               {contactLinks.map(({ label, value, href, icon: Icon }) => (
-                <li key={label} className="w-full sm:w-[calc(50%-0.375rem)]">
+                <li key={label} className="w-full lg:w-[calc(50%-0.375rem)]">
                   <a
                     href={href}
                     {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
@@ -116,7 +116,7 @@ export default function Home() {
                     </span>
                     <span className="min-w-0">
                       <span className="block text-xs uppercase tracking-[0.2em] text-zinc-500">{label}</span>
-                      <span className="mt-0.5 block truncate text-white">{value}</span>
+                      <span className="mt-0.5 block break-words text-sm text-white sm:text-base">{value}</span>
                     </span>
                   </a>
                 </li>

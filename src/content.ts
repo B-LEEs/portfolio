@@ -47,8 +47,8 @@ export const contactHeading = {
 
 // Leave a field as "" to hide it on the site.
 export const contact = {
-  email: "", // TODO: e.g. "you@example.com"
-  linkedin: "", // TODO: full URL, e.g. "https://www.linkedin.com/in/your-name"
+  email: "kimaninathan17@gmail.com",
+  linkedin: "https://www.linkedin.com/in/nathan-kimani-69b59835a/",
   github: "https://github.com/B-LEEs",
-  phone: "", // TODO: e.g. "+1 555 123 4567" (this will be public)
+  phone: "+1 (929) 300-2093",
 };
