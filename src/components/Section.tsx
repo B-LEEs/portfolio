@@ -33,7 +33,6 @@ export function Section({
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const opacity = useTransform(scrollYProgress, [0.08, 0.3, 0.7, 0.94], [0, 1, 1, 0]);
   const y = useTransform(scrollYProgress, [0.08, 0.3, 0.7, 0.94], [60, 0, 0, -60]);
-  const blur = useTransform(scrollYProgress, [0.7, 0.94], ["blur(0px)", "blur(6px)"]);
 
   // 0 until the trail's head reaches the top of the content, then up to 1.
   const { scrollYProgress: arrive } = useScroll({
@@ -47,7 +46,7 @@ export function Section({
 
   const style = reduce
     ? ({ "--reach": 1 } as CSSProperties as MotionStyle)
-    : ({ opacity, y, filter: blur, "--reach": reach } as MotionStyle);
+    : ({ opacity, y, "--reach": reach } as MotionStyle);
 
   return (
     <section

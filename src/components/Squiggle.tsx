@@ -1,8 +1,8 @@
 "use client";
 
 import { useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { P, PX, bayer, set, sparkle, trailTip, type Frame } from "./pixel";
+import { useEffect, useRef } from "react";
+import { P, PX, bayer, galaxyHome, set, sparkle, type Frame } from "./pixel";
 
 // The trail, drawn as pixel art. It starts at [data-trail-start], visits every [data-trail-stop]
 // (running down a lane beside it, never through its text), swings across the empty space between
@@ -12,17 +12,10 @@ import { P, PX, bayer, set, sparkle, trailTip, type Frame } from "./pixel";
 // born. When the visitor starts scrolling, the trail begins from wherever the dot is at that moment
 // and the dot travels along it. Back at the top, it lets go and drifts again.
 
-type Layout = { d: string; height: number };
 type Point = { x: number; y: number };
-type Table = {
-  total: number;
-  lens: number[];
-  ys: number[];
-  stops: number[];
-  // The route sampled every STEP pixels along its length, for drawing.
-  sx: Float32Array;
-  sy: Float32Array;
-};
+// The route, sampled every STEP pixels along its length. It only ever moves down the page, so the
+// samples also map page height to length.
+type Table = { total: number; sx: Float32Array; sy: Float32Array; stops: number[] };
 // Where the dot let go of its drift, so the first stretch of trail starts there and still reaches
 // the first section when the line's head would have.
 type Release = { y0: number; off: number; until: number };
@@ -33,8 +26,6 @@ const HEAD_PX = 220;
 const STEP = 1.5;
 
 export function Squiggle() {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const trackRef = useRef<SVGPathElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tableRef = useRef<Table | null>(null);
   const stopsRef = useRef<Point[]>([]);
@@ -44,7 +35,6 @@ export function Squiggle() {
   const freeRef = useRef(true);
   const firstStopY = useRef(0);
   const measureRef = useRef<() => void>(() => {});
-  const [layout, setLayout] = useState<Layout | null>(null);
   const reduce = useReducedMotion() ?? false;
 
   const { scrollY } = useScroll();
@@ -113,13 +103,11 @@ export function Squiggle() {
           };
         }
         if (here && root.dataset.intro === "done" && scroll >= 4) {
-          // The visitor started scrolling: the trail is rebuilt to begin right where the dot is.
-          // Until that new route is measured, there is no line at all, so the old one never flashes.
+          // The visitor started scrolling: the trail is rebuilt, at once, to begin right where the dot is.
           freeRef.current = false;
           startRef.current = here;
           const y0 = lastFreeScroll + h * TRAIL_HEAD;
           releaseRef.current = { y0, off: here.y - y0, until: firstStopY.current };
-          tableRef.current = null;
           target.jump(0);
           drawn.jump(0);
           measureRef.current();
@@ -148,9 +136,6 @@ export function Squiggle() {
       if (shown && !reduce) {
         const pulse = 0.5 + 0.5 * Math.sin(now / 260);
         sparkle(frame, Math.round(shown.x / PX), Math.round((shown.y - scroll) / PX), 3 + Math.round(pulse * 2));
-        trailTip.x = shown.x;
-        trailTip.y = shown.y - scroll;
-        trailTip.known = true;
       }
       if (image) ctx.putImageData(image, 0, 0);
       raf = requestAnimationFrame(loop);
@@ -162,9 +147,10 @@ export function Squiggle() {
     };
   }, [reduce, target, drawn]);
 
-  // Measure the page and build the route.
+  // Measure the page and build the route. It's plain arithmetic (no browser measuring of SVG paths),
+  // so rebuilding it the moment the visitor starts scrolling costs next to nothing.
   useEffect(() => {
-    const container = svgRef.current?.parentElement;
+    const container = canvasRef.current?.parentElement;
     if (!container) return;
 
     const measure = () => {
@@ -178,11 +164,11 @@ export function Squiggle() {
       const amp = mobile ? 5 : 9;
       const s = offsetWithin(start, container);
       const e = offsetWithin(end, container);
-      const born: Point = { x: s.left + start.offsetWidth / 2, y: s.top };
-      if (!anchorRef.current) anchorRef.current = born;
-      const from = startRef.current ?? born;
-      let prev: [number, number] = [from.x, from.y];
-      let d = `M ${prev[0]} ${prev[1]}`;
+      // The dot is born in the galaxy's core and drifts out from there.
+      if (!anchorRef.current) anchorRef.current = galaxyHome(window.innerWidth, window.innerHeight);
+      const from = startRef.current ?? { x: s.left + start.offsetWidth / 2, y: s.top };
+      const route: Point[] = [from];
+      let prev: Point = from;
       const points: Point[] = [];
 
       stopEls.forEach((el) => {
@@ -194,19 +180,23 @@ export function Squiggle() {
         // The trail runs down the outer edge: left of a left-hand section, right of a right-hand one.
         const onLeft = mobile || el.dataset.trailStop !== "right";
         const lane = onLeft ? left - Math.min(72, left * 0.5) : right + Math.min(72, (width - right) * 0.5);
-        d += connect(prev, [lane, top], amp);
-        d += lanePath(lane, top, bottom, amp);
+        connect(route, prev, { x: lane, y: top }, amp);
+        lanePath(route, lane, top, bottom, amp);
         points.push({ x: lane, y: top });
-        prev = [lane, bottom];
+        prev = { x: lane, y: bottom };
       });
 
-      const endPoint: [number, number] = [e.left + end.offsetWidth / 2, e.top];
-      d += connect(prev, endPoint, amp);
-      points.push({ x: endPoint[0], y: endPoint[1] });
+      const endPoint = { x: e.left + end.offsetWidth / 2, y: e.top };
+      connect(route, prev, endPoint, amp);
+      points.push(endPoint);
 
+      const { total, sx, sy } = resample(route);
+      const table: Table = { total, sx, sy, stops: [] };
+      table.stops = points.map((p) => lengthAtY(table, p.y));
       firstStopY.current = points[0].y;
       stopsRef.current = points;
-      setLayout({ d, height: container.scrollHeight });
+      tableRef.current = table;
+      target.set(reduce ? 1 : progressFor(table, freeRef.current, releaseRef.current));
     };
 
     measureRef.current = measure;
@@ -218,44 +208,9 @@ export function Squiggle() {
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [reduce, target]);
 
-  // Once the route is on the page, sample it: page height -> length (so the head tracks the
-  // scroll), and points along it (for drawing).
-  useEffect(() => {
-    const path = trackRef.current;
-    if (!path || !layout) return;
-    const total = path.getTotalLength();
-    const lens: number[] = [];
-    const ys: number[] = [];
-    for (let i = 0; i <= 800; i++) {
-      const len = (total * i) / 800;
-      lens.push(len);
-      ys.push(path.getPointAtLength(len).y);
-    }
-    const n = Math.ceil(total / STEP) + 1;
-    const sx = new Float32Array(n);
-    const sy = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const p = path.getPointAtLength(Math.min(total, i * STEP));
-      sx[i] = p.x;
-      sy[i] = p.y;
-    }
-    const stops = stopsRef.current.map((p) => lengthAtY(lens, ys, p.y));
-    const table: Table = { total, lens, ys, stops, sx, sy };
-    tableRef.current = table;
-    target.set(reduce ? 1 : progressFor(table, freeRef.current, releaseRef.current));
-  }, [layout, reduce, target]);
-
-  return (
-    <>
-      {/* The route itself is invisible: it's only measured. */}
-      <svg ref={svgRef} aria-hidden className="invisible pointer-events-none absolute left-0 top-0 h-px w-px overflow-visible">
-        {layout && <path ref={trackRef} d={layout.d} />}
-      </svg>
-      <canvas ref={canvasRef} aria-hidden className="pixelated pointer-events-none fixed left-0 top-0 z-0" />
-    </>
-  );
+  return <canvas ref={canvasRef} aria-hidden className="pixelated pointer-events-none fixed left-0 top-0 z-0" />;
 }
 
 function pointAt(table: Table, len: number): Point {
@@ -364,45 +319,70 @@ function progressFor(table: Table | null, free: boolean, release: Release | null
     const k = span > 0 ? Math.min(1, Math.max(0, 1 - (y - release.y0) / span)) : 0;
     y += release.off * k;
   }
-  return lengthAtY(table.lens, table.ys, y) / table.total;
+  return lengthAtY(table, y) / table.total;
 }
 
 // The route only ever moves downward, so y -> length is a simple lookup.
-function lengthAtY(lens: number[], ys: number[], y: number) {
-  if (y <= ys[0]) return 0;
-  if (y >= ys[ys.length - 1]) return lens[lens.length - 1];
-  let lo = 0;
-  let hi = ys.length - 1;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (ys[mid] < y) lo = mid;
-    else hi = mid;
-  }
-  const t = ys[hi] === ys[lo] ? 0 : (y - ys[lo]) / (ys[hi] - ys[lo]);
-  return lens[lo] + t * (lens[hi] - lens[lo]);
+function lengthAtY(table: Table, y: number) {
+  const { sy } = table;
+  if (y <= sy[0]) return 0;
+  if (y >= sy[sy.length - 1]) return table.total;
+  const i = firstAtOrBelow(sy, y);
+  const span = sy[i] - sy[i - 1];
+  const t = span > 0 ? (y - sy[i - 1]) / span : 0;
+  return Math.min(table.total, (i - 1 + t) * STEP);
 }
 
 // A smooth swing through the empty space between two sections. It leaves and arrives
 // vertically and stays between `a` and `b` in height, so it can't cut through text.
-function connect(a: [number, number], b: [number, number], amp: number) {
-  const [x0, y0] = a;
-  const [x1, y1] = b;
-  if (Math.abs(x1 - x0) < 4) return lanePath(x0, y0, y1, amp);
-  const pull = (y1 - y0) * 0.6;
-  return ` C ${x0} ${y0 + pull} ${x1} ${y1 - pull} ${x1} ${y1}`;
+function connect(route: Point[], a: Point, b: Point, amp: number) {
+  if (Math.abs(b.x - a.x) < 4) return lanePath(route, a.x, a.y, b.y, amp);
+  const pull = (b.y - a.y) * 0.6;
+  const n = Math.max(8, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6));
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const u = 1 - t;
+    // A cubic Bezier from a to b with vertical handles
+    const x = u * u * u * a.x + 3 * u * u * t * a.x + 3 * u * t * t * b.x + t * t * t * b.x;
+    const y = u * u * u * a.y + 3 * u * u * t * (a.y + pull) + 3 * u * t * t * (b.y - pull) + t * t * t * b.y;
+    route.push({ x, y });
+  }
 }
 
 // A gently wiggling run down a lane beside a section.
-function lanePath(x: number, top: number, bottom: number, amp: number) {
+function lanePath(route: Point[], x: number, top: number, bottom: number, amp: number) {
   const span = bottom - top;
   const wave = 200;
   const ease = Math.max(1, Math.min(70, span / 2));
-  let d = "";
   for (let t = 10; t < span; t += 10) {
     const env = Math.min(1, t / ease, (span - t) / ease);
-    d += ` L ${(x + amp * env * Math.sin((2 * Math.PI * t) / wave)).toFixed(2)} ${top + t}`;
+    route.push({ x: x + amp * env * Math.sin((2 * Math.PI * t) / wave), y: top + t });
   }
-  return d + ` L ${x} ${bottom}`;
+  route.push({ x, y: bottom });
+}
+
+// Re-space the route's points evenly along its length.
+function resample(route: Point[]) {
+  const cum = [0];
+  for (let i = 1; i < route.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y));
+  }
+  const total = Math.max(cum[cum.length - 1], 0.001);
+  const n = Math.ceil(total / STEP) + 1;
+  const sx = new Float32Array(n);
+  const sy = new Float32Array(n);
+  let seg = 1;
+  for (let i = 0; i < n; i++) {
+    const len = Math.min(total, i * STEP);
+    while (seg < route.length - 1 && cum[seg] < len) seg++;
+    const a = route[seg - 1] ?? route[0];
+    const b = route[seg] ?? route[0];
+    const span = cum[seg] - cum[seg - 1];
+    const t = span > 0 ? (len - cum[seg - 1]) / span : 0;
+    sx[i] = a.x + (b.x - a.x) * t;
+    sy[i] = a.y + (b.y - a.y) * t;
+  }
+  return { total, sx, sy };
 }
 
 function offsetWithin(el: HTMLElement, container: HTMLElement) {

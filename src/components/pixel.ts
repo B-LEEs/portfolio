@@ -1,5 +1,5 @@
 // Shared pixel-art tools: the pixel size, the palette, ordered dithering, a sparkle sprite, and
-// where the trail's dot is.
+// where the galaxy sits.
 
 // Every canvas is drawn at low resolution and scaled up, so one art pixel is this many CSS pixels.
 export const PX = 3;
@@ -82,5 +82,9 @@ export function sparkle(f: Frame, x: number, y: number, arm: number, alpha = 1) 
   put(0, -1, P.white);
 }
 
-// Where the trail's dot is on screen (viewport CSS pixels), so the opening can burst from it.
-export const trailTip = { x: 0, y: 0, known: false };
+// Where the galaxy sits on the home screen (CSS pixels, at the top of the page): high and off to
+// one side on wide screens, centered on phones. The trail's dot is born in its core.
+export function galaxyHome(width: number, height: number) {
+  const wide = width >= 768;
+  return { x: width * (wide ? 0.62 : 0.5), y: height * (wide ? 0.33 : 0.3), radius: Math.min(width * (wide ? 0.4 : 0.48), height * 0.5) };
+}
