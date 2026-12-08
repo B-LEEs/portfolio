@@ -7,8 +7,8 @@ import { P, PX, bayer, galaxyHome, set, sparkle, sunSpot, type Frame } from "./p
 // home screen, drifting nebula dust, twinkling stars and sparkles, shooting stars streaking down
 // the sky, and a planet with a glowing rim that rises at the bottom of the page.
 //
-// On load, like a loading screen: the view starts close up on a sun in one of the galaxy's arms,
-// its surface churning, and zooms out until the sun is a single star and the whole galaxy has
+// On load, like a loading screen: the view starts close up on a dark star in one of the galaxy's
+// arms. It flickers and flares to life, glowing the same icy white as the trail's dot, then the view zooms out until the sun is a single star and the whole galaxy has
 // settled into place around it. Then the page fades in and the sun becomes the trail's dot. The page can't be scrolled until it's over (see
 // globals.css). The layout's inline script decides beforehand whether it plays (not with reduced
 // motion, or when the link points into the page).
@@ -24,9 +24,10 @@ const LAYERS = [
 ];
 
 // The opening's timeline, in milliseconds.
-const HOLD = 400; // a moment on the sun before pulling back
-const ZOOM = 3600; // the zoom out has finished; the page starts fading in
-const END = 4200; // scrolling is allowed
+const IGNITE = 1100; // the star flickers to life
+const HOLD = 1300; // then the view starts pulling back
+const ZOOM = 4000; // the zoom out has finished; the page starts fading in
+const END = 4600; // scrolling is allowed
 
 // The sun: where it sits in the galaxy (face-on, in units of the galaxy's radius, on an arm) and
 // its radius in art pixels once the galaxy is at home size.
@@ -198,7 +199,7 @@ export function Cosmos() {
       if (intro && t < END) {
         const r = SUN.radius * zoom;
         const fade = clamp(1 - (t - ZOOM) / (END - ZOOM));
-        if (r > 2.5) drawSun(frame, sunX, sunY, r, secs);
+        if (r > 2.5) drawSun(frame, sunX, sunY, r, secs, t / IGNITE);
         else sparkle(frame, Math.round(sunX), Math.round(sunY), 2 + Math.round(clamp(r - 0.9) * 2), fade);
       }
 
@@ -347,10 +348,14 @@ function galaxyPoint(u: number, v: number, turn: number, radius: number) {
   };
 }
 
-// A pixel sun close up: a glowing disc, brightest in the middle, its surface churning, with a
-// flickering corona of rays that fades into the galaxy's purples.
-function drawSun(f: Frame, cx: number, cy: number, r: number, secs: number) {
-  const glow = r * 1.3 + 4;
+// The star close up, in the trail dot's colors: a glowing disc, brightest in the middle, its
+// surface churning, with a flickering corona of rays fading into the galaxy's purples.
+// `life` runs from 0 (dark and dormant) to 1 (fully alight): it flickers, then flares up.
+function drawSun(f: Frame, cx: number, cy: number, r: number, secs: number, life: number) {
+  const alive = clamp(life);
+  const flicker = alive < 1 ? 0.18 * Math.sin(secs * 37) * Math.sin(secs * 11) * (1 - alive) : 0;
+  const bright = 0.2 + 0.8 * easeInOutCubic(alive) + flicker;
+  const glow = r + (r * 0.4 + 4) * (0.15 + 0.85 * easeInOutCubic(alive));
   const x0 = Math.max(0, Math.floor(cx - glow));
   const x1 = Math.min(f.w - 1, Math.ceil(cx + glow));
   const y0 = Math.max(0, Math.floor(cy - glow));
@@ -370,14 +375,14 @@ function drawSun(f: Frame, cx: number, cy: number, r: number, secs: number) {
         const churn =
           0.07 * Math.sin(ux * 26 + secs * 1.3) * Math.sin(uy * 22 - secs) +
           0.05 * Math.sin((ux + uy) * 17 + secs * 0.7);
-        const v = limb * 0.85 + 0.12 + churn + (b - 0.5) * 0.12;
-        color = v > 0.9 ? P.sun1 : v > 0.7 ? P.sun2 : v > 0.5 ? P.sun3 : v > 0.32 ? P.sun4 : P.sun5;
+        const v = (limb * 0.85 + 0.12 + churn) * bright + (b - 0.5) * 0.12;
+        color = v > 0.9 ? P.white : v > 0.7 ? P.ice : v > 0.5 ? P.blue3 : v > 0.32 ? P.blue2 : v > 0.15 ? P.blue1 : P.purple1;
       } else if (dist < glow) {
         const q = (dist - r) / (glow - r);
         const angle = Math.atan2(dy, dx);
         const rays = 0.75 + 0.25 * Math.sin(angle * 7 + secs * 1.5) + 0.15 * Math.sin(angle * 13 - secs * 2.3);
-        const c = (1 - q) * (1 - q) * rays;
-        if (b < c * 1.1) color = c > 0.55 ? P.sun4 : c > 0.35 ? P.magenta2 : c > 0.18 ? P.violet : P.purple3;
+        const c = (1 - q) * (1 - q) * rays * bright;
+        if (b < c * 1.1) color = c > 0.55 ? P.ice : c > 0.35 ? P.blue2 : c > 0.18 ? P.purple2 : P.purple1;
       }
       if (color) f.buf[y * f.w + x] = color;
     }

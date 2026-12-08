@@ -25,12 +25,6 @@ export const C = {
   blush: "#fbd3f5",
   planet: "#0d0a24",
   planet2: "#161240",
-  // The sun at the start of the opening
-  sun1: "#fff7dc",
-  sun2: "#ffe28a",
-  sun3: "#ffb54d",
-  sun4: "#ff7f4a",
-  sun5: "#e0445e",
 } as const;
 
 // Colors packed for writing straight into ImageData (little-endian ABGR).
@@ -95,5 +89,5 @@ export function galaxyHome(width: number, height: number) {
   return { x: width * (wide ? 0.62 : 0.5), y: height * (wide ? 0.33 : 0.3), radius: Math.min(width * (wide ? 0.4 : 0.48), height * 0.5) };
 }
 
-// Where the opening's sun is on screen (viewport CSS pixels). It becomes the trail's dot.
+// Where the opening's star is on screen (viewport CSS pixels). It becomes the trail's dot.
 export const sunSpot = { x: 0, y: 0, known: false };
