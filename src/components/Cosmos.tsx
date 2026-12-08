@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { P, PX, bayer, galaxyHome, set, sparkle, type Frame } from "./pixel";
+import { P, PX, bayer, galaxyHome, set, sparkle, sunSpot, type Frame } from "./pixel";
 
 // The universe behind the page, drawn as pixel art: a dithered spiral galaxy turning above the
 // home screen, drifting nebula dust, twinkling stars and sparkles, shooting stars streaking down
 // the sky, and a planet with a glowing rim that rises at the bottom of the page.
 //
-// On load, like a loading screen: the view starts deep inside the galaxy's glowing core and zooms
-// out until the whole galaxy settles into place among the stars; then the page fades in and the
-// trail's dot drifts out of the core. The page can't be scrolled until it's over (see
+// On load, like a loading screen: the view starts close up on a sun in one of the galaxy's arms,
+// its surface churning, and zooms out until the sun is a single star and the whole galaxy has
+// settled into place around it. Then the page fades in and the sun becomes the trail's dot. The page can't be scrolled until it's over (see
 // globals.css). The layout's inline script decides beforehand whether it plays (not with reduced
 // motion, or when the link points into the page).
 
@@ -24,9 +24,13 @@ const LAYERS = [
 ];
 
 // The opening's timeline, in milliseconds.
-const ZOOM = 2700; // the zoom out has finished; the page starts fading in
-const END = 3300; // scrolling is allowed
-const ZOOM_FROM = 14; // how far into the core the view starts
+const HOLD = 400; // a moment on the sun before pulling back
+const ZOOM = 3600; // the zoom out has finished; the page starts fading in
+const END = 4200; // scrolling is allowed
+
+// The sun: where it sits in the galaxy (face-on, in units of the galaxy's radius, on an arm) and
+// its radius in art pixels once the galaxy is at home size.
+const SUN = { u: 0.1376, v: 0.5325, radius: 0.9 };
 
 // The galaxy, as a face-on density map computed once (in units of its radius, -EXTENT..EXTENT).
 const TEX = 320;
@@ -116,37 +120,54 @@ export function Cosmos() {
         root.dataset.intro = "done";
       }
       const playing = intro && t < ZOOM;
-      // 0 = deep inside the core, 1 = the galaxy at home among the stars.
-      const k = playing ? easeInOutCubic(t / ZOOM) : 1;
-      const zoom = Math.exp(Math.log(ZOOM_FROM) * (1 - k));
       const secs = reduce ? 0 : time / 1000;
       const scroll = window.scrollY;
       const { buf, w, h } = frame;
 
-      // Where the galaxy is: its home spot (scrolling away a little slower than the page), or,
-      // while zooming, sliding there from the middle of the screen.
+      // 0 = close up on the sun, 1 = the galaxy at home among the stars. The zoom is exponential,
+      // so every moment of the pull-back feels the same speed.
+      const k = playing ? easeInOutCubic((t - HOLD) / (ZOOM - HOLD)) : 1;
+      const zoomFrom = (0.32 * Math.min(w, h)) / SUN.radius;
+      const zoom = Math.exp(Math.log(zoomFrom) * (1 - k));
+      const turn = secs * 0.05 + (1 - k) * 1.2;
+
+      // The galaxy's home spot (scrolling away a little slower than the page), and the sun in it.
       const home = galaxyHome(width, height);
-      const gx = (width / 2 + (home.x - width / 2) * k) / PX;
-      const gy = (height / 2 + (home.y - height / 2) * k - scroll * 0.7) / PX;
-      const radius = (home.radius / PX) * zoom;
-      const turn = secs * 0.05 + (1 - k) * 3;
+      const homeX = home.x / PX;
+      const homeY = (home.y - scroll * 0.7) / PX;
+      const homeRadius = home.radius / PX;
+      const sunHome = galaxyPoint(SUN.u, SUN.v, turn, homeRadius);
+      // While zooming, the sun slides from the middle of the screen to its home, and the galaxy
+      // is placed around it.
+      const sunX = w / 2 + (homeX + sunHome.x - w / 2) * k;
+      const sunY = h / 2 + (homeY + sunHome.y - h / 2) * k;
+      const radius = homeRadius * zoom;
+      const offset = galaxyPoint(SUN.u, SUN.v, turn, radius);
+      const gx = sunX - offset.x;
+      const gy = sunY - offset.y;
+      // The galaxy only shows once the view has pulled back far enough to see it as a whole.
+      const galaxyShown = clamp((Math.log(40) - Math.log(zoom)) / (Math.log(40) - Math.log(2.5)));
+      if (intro) {
+        sunSpot.x = sunX * PX;
+        sunSpot.y = sunY * PX;
+        sunSpot.known = true;
+      }
 
       buf.fill(P.space);
       drawNebula(frame, nebula, nw, secs, k);
       drawPlanet(frame, width, height, scroll);
 
       // Stars: flowing slowly sideways, drifting with the scroll, twinkling. While zooming out
-      // they stream inward toward the galaxy, as if the view were flying backwards.
-      const spread = 1 + (zoom - 1) * 0.12;
+      // they stream in toward the sun, as if the view were flying backwards.
+      const spread = 1 + Math.log(zoom) * 0.45;
       for (const s of stars) {
         const { drift, flow } = LAYERS[s.layer];
         let x = mod(s.x + secs * flow, width) / PX;
         let y = mod(s.y - scroll * drift, height) / PX;
         if (playing) {
-          const fly = spread * (1 + s.layer * 0.15 * (spread - 1));
-          x = gx + (x - gx) * fly;
-          y = gy + (y - gy) * fly;
-          if (bayer(x | 0, y | 0) > k * 1.3) continue;
+          const fly = spread * (1 + s.layer * 0.2 * (spread - 1));
+          x = sunX + (x - sunX) * fly;
+          y = sunY + (y - sunY) * fly;
         }
         const level = Math.max(0, Math.min(3, Math.round(s.base * 3 + Math.sin(s.phase + secs * s.speed) * 0.9 - 0.3)));
         const ramp = s.pink ? STAR_PINK : STAR;
@@ -163,14 +184,23 @@ export function Cosmos() {
         let x = mod(s.x + secs * 3, width) / PX;
         let y = mod(s.y - scroll * 0.08, height) / PX;
         if (playing) {
-          x = gx + (x - gx) * spread;
-          y = gy + (y - gy) * spread;
+          x = sunX + (x - sunX) * spread;
+          y = sunY + (y - sunY) * spread;
         }
         const pulse = 0.5 + 0.5 * Math.sin(s.phase + secs * s.speed);
-        sparkle(frame, x | 0, y | 0, Math.round(pulse * 3), playing ? k : 1);
+        sparkle(frame, x | 0, y | 0, Math.round(pulse * 3));
       }
 
-      drawGalaxy(frame, galaxy, gx, gy, radius, turn);
+      if (galaxyShown > 0) drawGalaxy(frame, galaxy, gx, gy, radius, turn, galaxyShown);
+
+      // The sun: a churning disc up close, a single bright star from afar. It stays until the
+      // trail's dot has faded in on top of it.
+      if (intro && t < END) {
+        const r = SUN.radius * zoom;
+        const fade = clamp(1 - (t - ZOOM) / (END - ZOOM));
+        if (r > 2.5) drawSun(frame, sunX, sunY, r, secs);
+        else sparkle(frame, Math.round(sunX), Math.round(sunY), 2 + Math.round(clamp(r - 0.9) * 2), fade);
+      }
 
       // Shooting stars, a few at a time once the opening is over.
       if (!reduce && !playing) {
@@ -260,7 +290,7 @@ function makeGalaxy() {
 
 // Draw the galaxy seen at a tilt, centered at (cx, cy) with the given radius (art pixels),
 // turned by `turn`, dithered into the palette.
-function drawGalaxy(f: Frame, tex: Float32Array, cx: number, cy: number, radius: number, turn: number) {
+function drawGalaxy(f: Frame, tex: Float32Array, cx: number, cy: number, radius: number, turn: number, shown = 1) {
   const cosT = Math.cos(TILT);
   const sinT = Math.sin(TILT);
   const cosR = Math.cos(turn);
@@ -295,12 +325,61 @@ function drawGalaxy(f: Frame, tex: Float32Array, cx: number, cy: number, radius:
       const bottom = tex[i + TEX] + (tex[i + TEX + 1] - tex[i + TEX]) * fx;
       const density = top + (bottom - top) * fy;
       const d = bayer(x, y);
+      if (d > shown) continue;
       const level = density + (d - 0.5) * 0.16;
       let n = 0;
       while (n < LEVELS.length && level > LEVELS[n]) n++;
       if (!n) continue;
       const inner = 0.3 + (d - 0.5) * 0.14;
       f.buf[y * f.w + x] = (r2 < inner * inner ? INNER : OUTER)[n];
+    }
+  }
+}
+
+// Where a point of the galaxy (face-on, in units of its radius) appears on screen, relative to the
+// galaxy's center, once it's turned, squashed and tilted: the reverse of drawGalaxy's mapping.
+function galaxyPoint(u: number, v: number, turn: number, radius: number) {
+  const a = u * Math.cos(turn) - v * Math.sin(turn);
+  const b = (u * Math.sin(turn) + v * Math.cos(turn)) * FLAT;
+  return {
+    x: (a * Math.cos(TILT) - b * Math.sin(TILT)) * radius,
+    y: (a * Math.sin(TILT) + b * Math.cos(TILT)) * radius,
+  };
+}
+
+// A pixel sun close up: a glowing disc, brightest in the middle, its surface churning, with a
+// flickering corona of rays that fades into the galaxy's purples.
+function drawSun(f: Frame, cx: number, cy: number, r: number, secs: number) {
+  const glow = r * 1.3 + 4;
+  const x0 = Math.max(0, Math.floor(cx - glow));
+  const x1 = Math.min(f.w - 1, Math.ceil(cx + glow));
+  const y0 = Math.max(0, Math.floor(cy - glow));
+  const y1 = Math.min(f.h - 1, Math.ceil(cy + glow));
+  for (let y = y0; y <= y1; y++) {
+    const dy = y - cy;
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - cx;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const b = bayer(x, y);
+      let color = 0;
+      if (dist <= r) {
+        const d = dist / r;
+        const limb = Math.sqrt(1 - d * d);
+        const ux = dx / r;
+        const uy = dy / r;
+        const churn =
+          0.07 * Math.sin(ux * 26 + secs * 1.3) * Math.sin(uy * 22 - secs) +
+          0.05 * Math.sin((ux + uy) * 17 + secs * 0.7);
+        const v = limb * 0.85 + 0.12 + churn + (b - 0.5) * 0.12;
+        color = v > 0.9 ? P.sun1 : v > 0.7 ? P.sun2 : v > 0.5 ? P.sun3 : v > 0.32 ? P.sun4 : P.sun5;
+      } else if (dist < glow) {
+        const q = (dist - r) / (glow - r);
+        const angle = Math.atan2(dy, dx);
+        const rays = 0.75 + 0.25 * Math.sin(angle * 7 + secs * 1.5) + 0.15 * Math.sin(angle * 13 - secs * 2.3);
+        const c = (1 - q) * (1 - q) * rays;
+        if (b < c * 1.1) color = c > 0.55 ? P.sun4 : c > 0.35 ? P.magenta2 : c > 0.18 ? P.violet : P.purple3;
+      }
+      if (color) f.buf[y * f.w + x] = color;
     }
   }
 }
@@ -392,6 +471,9 @@ function mod(a: number, n: number) {
 }
 function smooth(x: number) {
   return x * x * (3 - 2 * x);
+}
+function clamp(x: number) {
+  return Math.min(1, Math.max(0, x));
 }
 function easeInOutCubic(x: number) {
   const k = Math.min(1, Math.max(0, x));

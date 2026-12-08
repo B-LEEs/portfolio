@@ -76,7 +76,7 @@ a.px-box:hover {
 html[data-intro="playing"],
 html[data-intro="ready"] {
   overflow: hidden;
-  animation: intro-unlock 0s 5s forwards;
+  animation: intro-unlock 0s 6s forwards;
 }
 @keyframes intro-unlock {
   to {
@@ -91,7 +91,7 @@ html {
 }
 html[data-intro="playing"] [data-intro-hide] {
   opacity: 0;
-  animation: intro-failsafe 0s 5s forwards;
+  animation: intro-failsafe 0s 6s forwards;
 }
 @keyframes intro-failsafe {
   to {

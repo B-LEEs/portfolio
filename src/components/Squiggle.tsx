@@ -2,7 +2,7 @@
 
 import { useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring } from "motion/react";
 import { useEffect, useRef } from "react";
-import { P, PX, bayer, galaxyHome, set, sparkle, type Frame } from "./pixel";
+import { P, PX, bayer, galaxyHome, set, sparkle, sunSpot, type Frame } from "./pixel";
 
 // The trail, drawn as pixel art. It starts at [data-trail-start], visits every [data-trail-stop]
 // (running down a lane beside it, never through its text), swings across the empty space between
@@ -82,6 +82,11 @@ export function Squiggle() {
       const table = tableRef.current;
       const len = table ? (reduce ? table.total : drawn.get() * table.total) : 0;
       const onTrail = table ? pointAt(table, len) : null;
+
+      // Until the page appears, the dot waits where the opening's sun is: the sun becomes the dot.
+      if (root.dataset.intro === "playing" && sunSpot.known) {
+        anchorRef.current = { x: sunSpot.x, y: sunSpot.y + scroll };
+      }
 
       if (freeRef.current) {
         const anchor = anchorRef.current;
@@ -164,7 +169,7 @@ export function Squiggle() {
       const amp = mobile ? 5 : 9;
       const s = offsetWithin(start, container);
       const e = offsetWithin(end, container);
-      // The dot is born in the galaxy's core and drifts out from there.
+      // Without the opening, the dot starts in the galaxy's core and drifts out from there.
       if (!anchorRef.current) anchorRef.current = galaxyHome(window.innerWidth, window.innerHeight);
       const from = startRef.current ?? { x: s.left + start.offsetWidth / 2, y: s.top };
       const route: Point[] = [from];
