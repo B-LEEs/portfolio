@@ -1,5 +1,6 @@
 import type { IconType } from "react-icons";
 import { FiGithub, FiLinkedin, FiMail, FiPhone } from "react-icons/fi";
+import { BlackHole } from "@/components/BlackHole";
 import { RevealText } from "@/components/RevealText";
 import { Section } from "@/components/Section";
 import { Squiggle } from "@/components/Squiggle";
@@ -26,7 +27,8 @@ export default function Home() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-[var(--background)] via-[var(--background)]/80 to-transparent">
+      <BlackHole />
+      <header data-intro-hide className="fixed inset-x-0 top-0 z-50 bg-gradient-to-b from-[var(--background)] via-[var(--background)]/80 to-transparent">
         <nav className="mx-auto flex max-w-5xl items-center justify-end px-6 py-5 sm:px-12">
           <ul className="flex gap-5 text-sm text-zinc-400 sm:gap-8">
             {nav.map((item) => (
@@ -40,7 +42,7 @@ export default function Home() {
         </nav>
       </header>
 
-      <main className="relative overflow-x-clip">
+      <main data-intro-hide className="relative overflow-x-clip">
         <Squiggle />
 
         {/* Home: just the trailhead for now */}
@@ -126,7 +128,7 @@ export default function Home() {
         </Section>
       </main>
 
-      <footer className="relative z-10 pb-10 text-center text-xs text-zinc-600">© {site.name}</footer>
+      <footer data-intro-hide className="relative z-10 pb-10 text-center text-xs text-zinc-600">© {site.name}</footer>
     </>
   );
 }

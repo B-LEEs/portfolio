@@ -191,7 +191,7 @@ export function Squiggle() {
           ))}
 
           {!reduce && (
-            <g ref={tipRef} style={{ opacity: 0 }}>
+            <g ref={tipRef} data-trail-tip style={{ opacity: 0 }}>
               <circle r={12} fill="var(--accent-2)" opacity={0.2} />
               <circle r={4.5} fill="white" />
             </g>

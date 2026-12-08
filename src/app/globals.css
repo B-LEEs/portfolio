@@ -21,8 +21,37 @@ html {
 }
 
 body {
-  background: var(--background);
+  /* Transparent so the universe (fixed behind everything) shows through. */
   color: var(--foreground);
+}
+
+/* Nebulae: very faint clouds in the trail's colors, drifting behind the stars. */
+.cosmos-nebula {
+  background:
+    radial-gradient(ellipse 60% 45% at 18% 22%, rgb(255 122 69 / 0.07), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 85% 60%, rgb(178 141 255 / 0.08), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 40% 95%, rgb(90 120 255 / 0.05), transparent 70%);
+  animation: nebula-drift 40s ease-in-out infinite alternate;
+}
+@keyframes nebula-drift {
+  to {
+    transform: scale(1.12) translate(-2%, 1.5%);
+  }
+}
+
+/* The intro: the page waits, invisible, while the black hole collapses, then fades in.
+   If the intro's script never runs, the page appears on its own after a few seconds. */
+[data-intro-hide] {
+  transition: opacity 1.1s ease;
+}
+html[data-intro="playing"] [data-intro-hide] {
+  opacity: 0;
+  animation: intro-failsafe 0s 6s forwards;
+}
+@keyframes intro-failsafe {
+  to {
+    opacity: 1;
+  }
 }
 
 ::selection {
@@ -51,5 +80,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .cosmos-nebula {
+    animation: none;
   }
 }
