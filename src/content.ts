@@ -12,9 +12,8 @@ export const site = {
 
 // Each string is one paragraph. Words light up one by one as the visitor scrolls.
 export const about: string[] = [
-  // TODO: replace with your own words
-  "Write a few sentences here about who you are, what you study, and what kind of problems you like to work on.",
-  "A second paragraph can cover what you are looking for next: internships, collaborations, or the things you are learning right now.",
+  "Hey, welcome to my page! I'm Nathan Kimani, a computer science freshman at the University of Illinois Urbana-Champaign. This site tells the story of my journey in computer science, which is only just beginning, and I'm glad you're here.",
+  "Feel free to look around and get in touch through any of the contacts below. I look forward to seeing what lies ahead.",
 ];
 
 export type Project = {
