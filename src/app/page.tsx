@@ -1,8 +1,9 @@
+import Image from "next/image";
 import { PixelIcon, icons } from "@/components/PixelIcon";
 import { RevealParagraphs, RevealText } from "@/components/RevealText";
 import { Section, SectionLabel } from "@/components/Section";
 import { Squiggle } from "@/components/Squiggle";
-import { about, contact, contactHeading, projects, site } from "@/content";
+import { about, contact, contactHeading, projects, site, type Project } from "@/content";
 
 const nav = [
   { href: "#about", label: "About" },
@@ -59,6 +60,7 @@ export default function Home() {
                 <span className="pt-0.5 font-mono text-[10px] text-faint">{String(i + 1).padStart(2, "0")}</span>
                 <div>
                   <h3 className="text-lg font-semibold text-[var(--foreground)]">{project.title}</h3>
+                  {project.image && <ProjectShot project={project} />}
                   <RevealText text={project.description} className="mt-1.5 text-[15px] leading-relaxed text-muted" />
                   <div className="mt-4 flex flex-wrap items-center gap-2.5">
                     {project.tech.map((t) => (
@@ -110,6 +112,26 @@ export default function Home() {
         © {site.name}
       </footer>
     </>
+  );
+}
+
+function ProjectShot({ project }: { project: Project }) {
+  const shot = (
+    <Image
+      src={project.image!}
+      alt={`Screenshot of ${project.title}`}
+      width={1280}
+      height={800}
+      sizes="(min-width: 640px) 26rem, 90vw"
+      className="block h-auto w-full"
+    />
+  );
+  return project.live ? (
+    <a href={project.live} target="_blank" rel="noreferrer" className="px-box mt-3 block overflow-hidden">
+      {shot}
+    </a>
+  ) : (
+    <div className="px-box mt-3 overflow-hidden">{shot}</div>
   );
 }
 

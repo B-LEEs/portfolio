@@ -21,6 +21,8 @@ export type Project = {
   title: string;
   description: string;
   tech: string[];
+  // A screenshot in the public folder (1280x800), shown under the title. Leave out to hide it.
+  image?: string;
   // Leave a link out if the project doesn't have one.
   repo?: string;
   live?: string;
@@ -34,6 +36,7 @@ export const projects: Project[] = [
     description: "One or two sentences on what it does, who it's for, and the part you're proudest of.",
     // Languages and tools used
     tech: ["TypeScript", "React"],
+    image: "/projects/project-manager.png",
     live: "https://pixel-project-bubbles.netlify.app/",
     // TODO: add repo: "https://github.com/..." if you want a Code button too
   },
