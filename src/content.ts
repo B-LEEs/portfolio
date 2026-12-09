@@ -33,7 +33,7 @@ export const projects: Project[] = [
   {
     title: "Project Tracker",
     description:
-      "A project tracker I made to keep track of the things I want to get done, be it personal or work-related. I leaned towards a more interactive UI to make it fun to use, not just functional.",
+      "A project tracker I built with TypeScript and React to keep track of the things I want to get done, be it personal or work-related. I leaned towards a more interactive UI to make it fun to use, not just functional.",
     // Languages and tools used
     tech: ["TypeScript", "React"],
     image: "/projects/project-tracker.jpg",
