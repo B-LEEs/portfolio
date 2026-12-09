@@ -32,8 +32,8 @@ export type Project = {
 export const projects: Project[] = [
   {
     title: "Project Tracker",
-    // TODO: what it does, who it's for, and the part you're proudest of
-    description: "One or two sentences on what it does, who it's for, and the part you're proudest of.",
+    description:
+      "A project tracker I made to keep track of the things I want to get done, be it personal or work-related. I leaned towards a more interactive UI to make it fun to use, not just functional.",
     // Languages and tools used
     tech: ["TypeScript", "React"],
     image: "/projects/project-tracker.jpg",
