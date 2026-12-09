@@ -1,12 +1,23 @@
 "use client";
 
-import { motion, type MotionStyle, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import {
+  motion,
+  motionValue,
+  type MotionValue,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "motion/react";
+import { createContext, useContext, useRef, type ReactNode } from "react";
 import { TRAIL_HEAD } from "./Squiggle";
 
+// How far the trail has reached into the current section: 0 before it arrives, 1 once it's there.
+const FULL = motionValue(1);
+const Reach = createContext<MotionValue<number>>(FULL);
+
 // A full-height section that fades in as it arrives and fades out as you scroll past it.
-// When `stop` is set, the trail runs down a lane beside it. With `glow`, the section lights up softly once the trail
-// reaches its top (exposed to children as the CSS variable --reach, from 0 to 1).
+// When `stop` is set, the trail runs down a lane beside it. With `glow`, the section lights up softly
+// once the trail reaches its top.
 export function Section({
   id,
   children,
@@ -42,11 +53,12 @@ export function Section({
       [0, TRAIL_HEAD - 0.08],
     ],
   });
-  const reach = useTransform(arrive, [0, 1], [0, 1]);
-
-  const style = reduce
-    ? ({ "--reach": 1 } as CSSProperties as MotionStyle)
-    : ({ opacity, y, "--reach": reach } as MotionStyle);
+  // Handed to the few things that use it (the label, the glow) rather than set as a CSS variable on
+  // the section: a variable that changes every scrolled frame makes the browser restyle everything
+  // inside, which is what made scrolling stutter on phones.
+  const reach = reduce ? FULL : arrive;
+  const glowOpacity = useTransform(reach, (r) => r * 0.07);
+  const style = reduce ? undefined : { opacity, y };
 
   return (
     <section
@@ -62,13 +74,13 @@ export function Section({
           className={`relative w-full ${alignClass[align]} ${innerClassName}`}
         >
           {glow && (
-            <div
+            <motion.div
               aria-hidden
               className="pointer-events-none absolute -inset-x-10 -inset-y-14 -z-10 rounded-[3rem] bg-[radial-gradient(ellipse_at_top,var(--accent)_0%,transparent_70%)]"
-              style={{ opacity: "calc(var(--reach) * 0.07)" }}
+              style={{ opacity: glowOpacity }}
             />
           )}
-          {children}
+          <Reach.Provider value={reach}>{children}</Reach.Provider>
         </motion.div>
       </div>
     </section>
@@ -80,3 +92,17 @@ const alignClass = {
   right: "max-w-md sm:ml-auto",
   center: "mx-auto max-w-md",
 };
+
+// A section's small heading. It warms up from dim purple to pink as the trail reaches it.
+export function SectionLabel({ children }: { children: ReactNode }) {
+  const reach = useContext(Reach);
+  const color = useTransform(
+    reach,
+    (r) => `color-mix(in srgb, var(--accent) ${Math.round(Math.min(1, Math.max(0, r)) * 100)}%, #4a4170)`,
+  );
+  return (
+    <motion.p className="mb-4 font-mono text-[11px] uppercase tracking-[0.2em]" style={{ color }}>
+      {children}
+    </motion.p>
+  );
+}

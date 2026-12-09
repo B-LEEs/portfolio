@@ -181,7 +181,7 @@ export function Cosmos() {
         backdropKey = key;
       }
       buf.set(backdrop);
-      drawPlanet(frame, width, height, scroll);
+      drawPlanet(frame, width, height, scroll, pageHeight);
 
       // Stars: flowing slowly sideways, drifting with the scroll, twinkling. While zooming out
       // they stream in toward the sun, as if the view were flying backwards.
@@ -287,11 +287,20 @@ export function Cosmos() {
       draw(performance.now());
     };
 
+    // The page's height, kept up to date by an observer instead of asked for every frame: asking
+    // forces the browser to finish laying the page out right then, mid-scroll.
+    let pageHeight = document.documentElement.scrollHeight;
+    const pageObserver = new ResizeObserver(() => {
+      pageHeight = document.documentElement.scrollHeight;
+    });
+    pageObserver.observe(document.body);
+
     build();
     raf = requestAnimationFrame(loop);
     window.addEventListener("resize", onResize);
     return () => {
       cancelAnimationFrame(raf);
+      pageObserver.disconnect();
       window.removeEventListener("resize", onResize);
     };
   }, []);
@@ -491,8 +500,8 @@ function drawSun(f: Frame, cx: number, cy: number, r: number, secs: number, life
 }
 
 // A big planet at the very bottom of the page, lit from above, with a bright rim and a glowing atmosphere.
-function drawPlanet(f: Frame, width: number, height: number, scroll: number) {
-  const maxScroll = Math.max(0, document.documentElement.scrollHeight - height);
+function drawPlanet(f: Frame, width: number, height: number, scroll: number, pageHeight: number) {
+  const maxScroll = Math.max(0, pageHeight - height);
   const R = Math.max(width * 0.75, 420);
   const cyCss = height + R * 0.8 + (maxScroll - scroll) * 0.55;
   const glow = 12;

@@ -1,6 +1,6 @@
 import { PixelIcon, icons } from "@/components/PixelIcon";
 import { RevealParagraphs, RevealText } from "@/components/RevealText";
-import { Section } from "@/components/Section";
+import { Section, SectionLabel } from "@/components/Section";
 import { Squiggle } from "@/components/Squiggle";
 import { about, contact, contactHeading, projects, site } from "@/content";
 
@@ -110,18 +110,6 @@ export default function Home() {
         © {site.name}
       </footer>
     </>
-  );
-}
-
-// Section labels warm up from dim purple to pink as the trail reaches them.
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p
-      className="mb-4 font-mono text-[11px] uppercase tracking-[0.2em]"
-      style={{ color: "color-mix(in srgb, var(--accent) calc(var(--reach, 1) * 100%), #4a4170)" }}
-    >
-      {children}
-    </p>
   );
 }
 

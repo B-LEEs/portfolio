@@ -160,32 +160,48 @@ export function Squiggle() {
     const container = canvasRef.current?.parentElement;
     if (!container) return;
 
-    const measure = () => {
+    // Where the markers sit on the page. Reading this makes the browser finish its layout, so it's
+    // only done when the page's size changes, never as part of scrolling.
+    type Box = { left: number; top: number; width: number; height: number; right?: boolean };
+    let layout: { width: number; start: Box; end: Box; stops: Box[] } | null = null;
+    const box = (el: HTMLElement): Box => ({ ...offsetWithin(el, container), width: el.offsetWidth, height: el.offsetHeight });
+    const read = () => {
       const start = container.querySelector<HTMLElement>("[data-trail-start]");
       const end = container.querySelector<HTMLElement>("[data-trail-end]");
-      const stopEls = [...container.querySelectorAll<HTMLElement>("[data-trail-stop]")];
       if (!start || !end) return;
+      layout = {
+        width: container.clientWidth,
+        start: box(start),
+        end: box(end),
+        stops: [...container.querySelectorAll<HTMLElement>("[data-trail-stop]")].map((el) => ({
+          ...box(el),
+          right: el.dataset.trailStop === "right",
+        })),
+      };
+    };
 
-      const width = container.clientWidth;
+    // Builds the route from the last reading: plain arithmetic, cheap enough to run the moment the
+    // visitor starts scrolling.
+    const measure = () => {
+      if (!layout) read();
+      if (!layout) return;
+      const { width, start: s, end: e } = layout;
       const mobile = width < 640;
       const amp = mobile ? 5 : 9;
-      const s = offsetWithin(start, container);
-      const e = offsetWithin(end, container);
       // Without the opening, the dot starts in the galaxy's core and drifts out from there.
       if (!anchorRef.current) anchorRef.current = galaxyHome(window.innerWidth, window.innerHeight);
-      const from = startRef.current ?? { x: s.left + start.offsetWidth / 2, y: s.top };
+      const from = startRef.current ?? { x: s.left + s.width / 2, y: s.top };
       const route: Point[] = [from];
       let prev: Point = from;
       const points: Point[] = [];
 
-      stopEls.forEach((el) => {
-        const o = offsetWithin(el, container);
+      layout.stops.forEach((o) => {
         const left = o.left;
-        const right = o.left + el.offsetWidth;
+        const right = o.left + o.width;
         const top = o.top;
-        const bottom = o.top + el.offsetHeight;
+        const bottom = o.top + o.height;
         // The trail runs down the outer edge: left of a left-hand section, right of a right-hand one.
-        const onLeft = mobile || el.dataset.trailStop !== "right";
+        const onLeft = mobile || !o.right;
         const lane = onLeft ? left - Math.min(72, left * 0.5) : right + Math.min(72, (width - right) * 0.5);
         connect(route, prev, { x: lane, y: top }, amp);
         lanePath(route, lane, top, bottom, amp);
@@ -193,7 +209,7 @@ export function Squiggle() {
         prev = { x: lane, y: bottom };
       });
 
-      const endPoint = { x: e.left + end.offsetWidth / 2, y: e.top };
+      const endPoint = { x: e.left + e.width / 2, y: e.top };
       connect(route, prev, endPoint, amp);
       points.push(endPoint);
 
@@ -210,7 +226,10 @@ export function Squiggle() {
     measure();
     // Only real layout changes (the page's own size) rebuild the route; the phone's address bar
     // coming and going doesn't move anything on the page.
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      read();
+      measure();
+    });
     observer.observe(container);
     return () => observer.disconnect();
   }, [reduce, target]);
