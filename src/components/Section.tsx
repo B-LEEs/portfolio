@@ -76,7 +76,7 @@ export function Section({
 }
 
 const alignClass = {
-  left: "max-w-xl sm:mr-auto",
-  right: "max-w-xl sm:ml-auto",
-  center: "mx-auto max-w-2xl",
+  left: "max-w-md sm:mr-auto",
+  right: "max-w-md sm:ml-auto",
+  center: "mx-auto max-w-md",
 };

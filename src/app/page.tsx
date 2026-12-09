@@ -43,26 +43,26 @@ export default function Home() {
 
         <Section id="about" align="left">
           <SectionLabel>About me</SectionLabel>
-          <h1 className="pixel-shadow mb-10 text-5xl font-bold leading-none text-[var(--foreground)] sm:text-6xl">{site.name}</h1>
-          <div className="space-y-8">
+          <h1 className="pixel-shadow mb-6 text-[26px] font-bold leading-none text-[var(--foreground)]">{site.name}</h1>
+          <div className="space-y-5">
             {about.map((paragraph, i) => (
-              <RevealText key={i} text={paragraph} className="text-2xl leading-snug text-[var(--foreground)] sm:text-3xl" />
+              <RevealText key={i} text={paragraph} className="text-base leading-relaxed text-[var(--foreground)]" />
             ))}
           </div>
         </Section>
 
         <Section id="projects" align="right">
           <SectionLabel>Projects</SectionLabel>
-          <ul className="space-y-12">
+          <ul className="space-y-10">
             {projects.map((project, i) => (
-              <li key={project.title} className="grid gap-3 sm:grid-cols-[2.5rem_1fr]">
-                <span className="pt-1 font-mono text-xs text-faint">{String(i + 1).padStart(2, "0")}</span>
+              <li key={project.title} className="grid gap-2 sm:grid-cols-[2rem_1fr]">
+                <span className="pt-0.5 font-mono text-[10px] text-faint">{String(i + 1).padStart(2, "0")}</span>
                 <div>
-                  <h3 className="text-2xl font-semibold text-[var(--foreground)] sm:text-3xl">{project.title}</h3>
-                  <RevealText text={project.description} className="mt-2 text-lg leading-relaxed text-[var(--foreground)] sm:text-xl" />
-                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <h3 className="text-lg font-semibold text-[var(--foreground)]">{project.title}</h3>
+                  <RevealText text={project.description} className="mt-1.5 text-[15px] leading-relaxed text-muted" />
+                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
                     {project.tech.map((t) => (
-                      <span key={t} className="px-box px-3 py-1 font-mono text-[11px] uppercase text-muted">
+                      <span key={t} className="px-box px-2.5 py-0.5 font-mono text-[10px] uppercase text-muted">
                         {t}
                       </span>
                     ))}
@@ -81,22 +81,22 @@ export default function Home() {
             <div className="mt-10">
               <SectionLabel>Contact</SectionLabel>
             </div>
-            <h2 className="text-4xl font-semibold text-[var(--foreground)] sm:text-6xl">{contactHeading.title}</h2>
-            {contactHeading.subtitle && <p className="mx-auto mt-5 max-w-md text-lg text-muted">{contactHeading.subtitle}</p>}
-            <ul className="mx-auto mt-12 flex max-w-md flex-col gap-4 text-left">
+            <h2 className="text-[26px] font-semibold text-[var(--foreground)]">{contactHeading.title}</h2>
+            {contactHeading.subtitle && <p className="mx-auto mt-3 max-w-sm text-base text-muted">{contactHeading.subtitle}</p>}
+            <ul className="mx-auto mt-8 flex max-w-xs flex-col gap-3 text-left">
               {contactLinks.map(({ label, value, href, icon }) => (
                 <li key={label}>
                   <a
                     href={href}
                     {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
-                    className="px-box group flex items-center gap-4 px-5 py-4"
+                    className="px-box group flex items-center gap-3 px-4 py-3"
                   >
-                    <span className="grid h-11 w-11 shrink-0 place-items-center bg-[var(--accent-2)]/15 text-[var(--accent-2)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-[var(--background)]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center bg-[var(--accent-2)]/15 text-[var(--accent-2)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-[var(--background)]">
                       <PixelIcon rows={icon} />
                     </span>
                     <span className="min-w-0">
-                      <span className="block font-mono text-[11px] uppercase text-faint">{label}</span>
-                      <span className="mt-0.5 block break-words text-base text-[var(--foreground)] sm:text-lg">{value}</span>
+                      <span className="block font-mono text-[9px] uppercase text-faint">{label}</span>
+                      <span className="mt-0.5 block break-words text-sm text-[var(--foreground)]">{value}</span>
                     </span>
                   </a>
                 </li>
@@ -106,7 +106,7 @@ export default function Home() {
         </Section>
       </main>
 
-      <footer data-intro-hide className="relative z-10 pb-10 text-center font-mono text-[11px] uppercase text-faint">
+      <footer data-intro-hide className="relative z-10 pb-10 text-center font-mono text-[10px] uppercase text-faint">
         © {site.name}
       </footer>
     </>
@@ -117,7 +117,7 @@ export default function Home() {
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <p
-      className="mb-8 font-mono text-xs uppercase tracking-[0.2em]"
+      className="mb-4 font-mono text-[11px] uppercase tracking-[0.2em]"
       style={{ color: "color-mix(in srgb, var(--accent) calc(var(--reach, 1) * 100%), #4a4170)" }}
     >
       {children}
@@ -127,7 +127,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 function ProjectLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="px-btn px-3 py-1 font-mono text-[11px] uppercase">
+    <a href={href} target="_blank" rel="noreferrer" className="px-btn px-2.5 py-0.5 font-mono text-[10px] uppercase">
       {children} ↗
     </a>
   );
