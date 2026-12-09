@@ -60,20 +60,26 @@ export function Squiggle() {
     let frame: Frame = { buf: new Uint32Array(0), w: 0, h: 0 };
     if (reduce) freeRef.current = false;
 
+    // The canvas covers the whole page and scrolls with it, so the line moves in step with the text
+    // even when a phone scrolls faster than the page can redraw. Each frame only a band around the
+    // screen is redrawn (plus last frame's band, to wipe what moved out of it).
+    const container = canvas.parentElement!;
+    let band: [number, number] | null = null;
     const size = () => {
-      // Same as the background: ignore the phone's address bar showing and hiding while scrolling.
-      const w = Math.ceil(window.innerWidth / PX);
-      const h = Math.ceil(window.innerHeight / PX);
-      if (w === frame.w && h <= frame.h) return;
+      const w = Math.ceil(container.clientWidth / PX);
+      const h = Math.ceil(container.offsetHeight / PX);
+      if (w === frame.w && h === frame.h) return;
       canvas.width = w;
       canvas.height = h;
       canvas.style.width = `${w * PX}px`;
       canvas.style.height = `${h * PX}px`;
       image = ctx.createImageData(w, h);
       frame = { buf: new Uint32Array(image.data.buffer), w, h };
+      band = null;
     };
     size();
-    window.addEventListener("resize", size);
+    const pageObserver = new ResizeObserver(size);
+    pageObserver.observe(container);
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -131,26 +137,37 @@ export function Squiggle() {
         shown = onTrail;
       }
 
-      // Draw
-      frame.buf.fill(0);
-      const lineOn = !freeRef.current && table;
-      if (lineOn) drawTrail(frame, table, len, scroll, now / 1000);
-      if (table) {
-        stopsRef.current.forEach((p, i) =>
-          drawStop(frame, p, scroll, !!lineOn && len >= table.stops[i] - 2, now / 1000),
-        );
+      // Draw the band of rows from a screen above to a screen below what's in view, starting on a
+      // multiple of 4 rows so the dithering lines up the same every frame.
+      const top = Math.max(0, Math.floor((scroll - h) / PX / 4) * 4);
+      const bottom = Math.min(frame.h, Math.ceil((scroll + 2 * h) / PX));
+      const r0 = band ? Math.min(top, band[0]) : 0;
+      const r1 = band ? Math.max(bottom, band[1]) : frame.h;
+      band = [top, bottom];
+      if (r1 > r0) {
+        // A view of just those rows; drawing into it at an offset of r0 rows is drawing on the page.
+        const view: Frame = { buf: frame.buf.subarray(r0 * frame.w, r1 * frame.w), w: frame.w, h: r1 - r0 };
+        const off = r0 * PX;
+        view.buf.fill(0);
+        const lineOn = !freeRef.current && table;
+        if (lineOn) drawTrail(view, table, len, off, now / 1000);
+        if (table) {
+          stopsRef.current.forEach((p, i) =>
+            drawStop(view, p, off, !!lineOn && len >= table.stops[i] - 2, now / 1000),
+          );
+        }
+        if (shown && !reduce) {
+          const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+          sparkle(view, Math.round(shown.x / PX), Math.round((shown.y - off) / PX), 3 + Math.round(pulse * 2));
+        }
+        if (image) ctx.putImageData(image, 0, 0, 0, r0, frame.w, r1 - r0);
       }
-      if (shown && !reduce) {
-        const pulse = 0.5 + 0.5 * Math.sin(now / 260);
-        sparkle(frame, Math.round(shown.x / PX), Math.round((shown.y - scroll) / PX), 3 + Math.round(pulse * 2));
-      }
-      if (image) ctx.putImageData(image, 0, 0);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", size);
+      pageObserver.disconnect();
     };
   }, [reduce, target, drawn]);
 
@@ -234,7 +251,7 @@ export function Squiggle() {
     return () => observer.disconnect();
   }, [reduce, target]);
 
-  return <canvas ref={canvasRef} aria-hidden className="pixelated pointer-events-none fixed left-0 top-0 z-0" />;
+  return <canvas ref={canvasRef} aria-hidden className="pixelated pointer-events-none absolute left-0 top-0 z-0" />;
 }
 
 function pointAt(table: Table, len: number): Point {

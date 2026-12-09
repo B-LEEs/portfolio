@@ -18,9 +18,9 @@ type Spark = { x: number; y: number; phase: number; speed: number };
 type Meteor = { x: number; y: number; speed: number; len: number; age: number; life: number };
 
 const LAYERS = [
-  { density: 0.00018, drift: 0.02, flow: 2 },
-  { density: 0.00007, drift: 0.06, flow: 4 },
-  { density: 0.000018, drift: 0.12, flow: 7 },
+  { density: 0.00018, flow: 2 },
+  { density: 0.00007, flow: 4 },
+  { density: 0.000018, flow: 7 },
 ];
 
 // The opening's timeline, in milliseconds.
@@ -51,20 +51,34 @@ const METEOR = [P.white, P.white, P.ice, P.ice, P.blue3, P.blue3, P.blue2, P.blu
 const DIR = { x: -0.55, y: 0.835 }; // shooting stars fall from the upper right to the lower left
 
 export function Cosmos() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const skyRef = useRef<HTMLCanvasElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const galaxyRef = useRef<HTMLCanvasElement>(null);
+  const planetRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
+    const sky = skyRef.current?.getContext("2d");
+    const gal = galaxyRef.current?.getContext("2d");
+    const pla = planetRef.current?.getContext("2d");
+    const page = pageRef.current;
+    if (!sky || !gal || !pla || !page) return;
 
+    // Three layers, so that nothing has to be redrawn just because the page scrolled (on phones the
+    // page scrolls on its own fast thread, and anything redrawn from the scroll position trails
+    // behind it):
+    // - the sky (dust, stars, shooting stars) is fixed behind everything and ignores the scroll;
+    // - the galaxy sits at the top of the page and the planet at the bottom, each on a canvas that
+    //   scrolls with the page like any other element.
     const root = document.documentElement;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const galaxy = makeGalaxy();
     let width = 0;
     let height = 0;
-    let frame: Frame = { buf: new Uint32Array(0), w: 0, h: 0 };
-    let image: ImageData | null = null;
+    const layers = {
+      sky: { ctx: sky, frame: { buf: new Uint32Array(0), w: 0, h: 0 } as Frame, image: null as ImageData | null },
+      gal: { ctx: gal, frame: { buf: new Uint32Array(0), w: 0, h: 0 } as Frame, image: null as ImageData | null },
+      pla: { ctx: pla, frame: { buf: new Uint32Array(0), w: 0, h: 0 } as Frame, image: null as ImageData | null },
+    };
     let stars: Star[] = [];
     let sparks: Spark[] = [];
     let nebula = new Float32Array(0);
@@ -74,6 +88,7 @@ export function Cosmos() {
     let sprite: Sprite | null = null;
     let spriteStep = 0;
     let spriteRadius = 0;
+    let galaxyDirty = true;
     const meteors: Meteor[] = [];
     let nextMeteor = 1500;
     let raf = 0;
@@ -83,10 +98,29 @@ export function Cosmos() {
     let introStart = 0;
     if (intro) window.scrollTo(0, 0);
 
+    const resizeLayer = (layer: (typeof layers)["sky"], canvas: HTMLCanvasElement, w: number, h: number) => {
+      canvas.width = w;
+      canvas.height = h;
+      canvas.style.width = `${w * PX}px`;
+      canvas.style.height = `${h * PX}px`;
+      layer.image = layer.ctx.createImageData(w, h);
+      layer.frame = { buf: new Uint32Array(layer.image.data.buffer), w, h };
+    };
+
+    // The page's height, kept up to date by an observer instead of asked for every frame (asking
+    // forces the browser to finish laying the page out right then). The planet sits at the bottom.
+    let pageHeight = 0;
+    const placePlanet = () => {
+      pageHeight = document.body.offsetHeight;
+      page.style.height = `${pageHeight}px`;
+      const canvas = planetRef.current;
+      if (canvas) canvas.style.top = `${pageHeight - layers.pla.frame.h * PX}px`;
+    };
+
     const build = () => {
       // On phones the address bar shows and hides while scrolling, which fires "resize" with only
-      // the height changed. Rebuilding then (a new canvas and nebula) stalls the scroll, so the
-      // canvas only ever grows to the tallest the screen has been, and only a new width rebuilds it.
+      // the height changed. Rebuilding then would stall the scroll, so the canvases only ever grow
+      // to the tallest the screen has been, and only a new width rebuilds them.
       const sameWidth = window.innerWidth === width;
       if (sameWidth && window.innerHeight <= height) return;
       const keep = stars.length > 0 && sameWidth;
@@ -94,15 +128,17 @@ export function Cosmos() {
       height = sameWidth ? Math.max(height, window.innerHeight) : window.innerHeight;
       const w = Math.ceil(width / PX);
       const h = Math.ceil(height / PX);
-      canvas.width = w;
-      canvas.height = h;
-      canvas.style.width = `${w * PX}px`;
-      canvas.style.height = `${h * PX}px`;
-      image = ctx.createImageData(w, h);
-      frame = { buf: new Uint32Array(image.data.buffer), w, h };
+      resizeLayer(layers.sky, skyRef.current!, w, h);
+      resizeLayer(layers.gal, galaxyRef.current!, w, h);
+      resizeLayer(layers.pla, planetRef.current!, w, h);
       nebula = makeNebula(w + 48, h + 48);
-      backdropKey = "";
       nw = w + 48;
+      backdropKey = "";
+      galaxyDirty = true;
+      // The planet never changes, so it's drawn once.
+      drawPlanet(layers.pla.frame, width, height);
+      layers.pla.ctx.putImageData(layers.pla.image!, 0, 0);
+      placePlanet();
       if (keep) return;
       stars = LAYERS.flatMap(({ density }, layer) =>
         Array.from({ length: Math.round(width * Math.max(height, 700) * density) }, () => ({
@@ -131,11 +167,12 @@ export function Cosmos() {
       if (intro && t >= ZOOM && root.dataset.intro === "playing") root.dataset.intro = "ready";
       if (intro && t >= END) {
         intro = false;
+        galaxyDirty = true; // one last redraw without the sun
         root.dataset.intro = "done";
       }
       const playing = intro && t < ZOOM;
       const secs = reduce ? 0 : time / 1000;
-      const scroll = window.scrollY;
+      const frame = layers.sky.frame;
       const { buf, w, h } = frame;
 
       // 0 = close up on the sun, 1 = the galaxy at home among the stars. The zoom is exponential,
@@ -145,14 +182,14 @@ export function Cosmos() {
       const zoom = Math.exp(Math.log(zoomFrom) * (1 - k));
       const turn = secs * 0.05 + (1 - k) * 1.2;
 
-      // The galaxy's home spot (scrolling away a little slower than the page), and the sun in it.
+      // The galaxy's home spot at the top of the page, and the sun in it.
       const home = galaxyHome(width, height);
       const homeX = home.x / PX;
-      const homeY = (home.y - scroll * 0.7) / PX;
+      const homeY = home.y / PX;
       const homeRadius = home.radius / PX;
       const sunHome = galaxyPoint(SUN.u, SUN.v, turn, homeRadius);
       // While zooming, the sun slides from the middle of the screen to its home, and the galaxy
-      // is placed around it.
+      // is placed around it. (The page can't scroll during the opening, so page = screen.)
       const sunX = w / 2 + (homeX + sunHome.x - w / 2) * k;
       const sunY = h / 2 + (homeY + sunHome.y - h / 2) * k;
       const radius = homeRadius * zoom;
@@ -167,6 +204,7 @@ export function Cosmos() {
         sunSpot.known = true;
       }
 
+      // ---- The sky ----
       // The dust clouds drift by whole pixels and breathe slowly, so most frames they look exactly
       // like the last one: they're painted once into a backdrop and copied, and only repainted when
       // they've actually moved.
@@ -181,15 +219,14 @@ export function Cosmos() {
         backdropKey = key;
       }
       buf.set(backdrop);
-      drawPlanet(frame, width, height, scroll, pageHeight);
 
-      // Stars: flowing slowly sideways, drifting with the scroll, twinkling. While zooming out
-      // they stream in toward the sun, as if the view were flying backwards.
+      // Stars: flowing slowly sideways and twinkling. While zooming out they stream in toward the
+      // sun, as if the view were flying backwards.
       const spread = 1 + Math.log(zoom) * 0.45;
       for (const s of stars) {
-        const { drift, flow } = LAYERS[s.layer];
+        const { flow } = LAYERS[s.layer];
         let x = mod(s.x + secs * flow, width) / PX;
-        let y = mod(s.y - scroll * drift, height) / PX;
+        let y = s.y / PX;
         if (playing) {
           const fly = spread * (1 + s.layer * 0.2 * (spread - 1));
           x = sunX + (x - sunX) * fly;
@@ -208,36 +245,13 @@ export function Cosmos() {
       }
       for (const s of sparks) {
         let x = mod(s.x + secs * 3, width) / PX;
-        let y = mod(s.y - scroll * 0.08, height) / PX;
+        let y = s.y / PX;
         if (playing) {
           x = sunX + (x - sunX) * spread;
           y = sunY + (y - sunY) * spread;
         }
         const pulse = 0.5 + 0.5 * Math.sin(s.phase + secs * s.speed);
         sparkle(frame, x | 0, y | 0, Math.round(pulse * 3));
-      }
-
-      if (galaxyShown >= 1 && k === 1) {
-        // At rest it only turns a hair per frame, so it's drawn once into a sprite and copied; the
-        // sprite is redrawn each time the galaxy has turned a little further (or the screen changed).
-        const step = Math.round(turn / TURN_STEP);
-        if (!sprite || step !== spriteStep || radius !== spriteRadius) {
-          sprite = galaxySprite(galaxy, radius, step * TURN_STEP);
-          spriteStep = step;
-          spriteRadius = radius;
-        }
-        blit(frame, sprite, Math.round(gx) - sprite.cx, Math.round(gy) - sprite.cy);
-      } else if (galaxyShown > 0) {
-        drawGalaxy(frame, galaxy, gx, gy, radius, turn, galaxyShown);
-      }
-
-      // The sun: a churning disc up close, a single bright star from afar. It stays until the
-      // trail's dot has faded in on top of it.
-      if (intro && t < END) {
-        const r = SUN.radius * zoom;
-        const fade = clamp(1 - (t - ZOOM) / (END - ZOOM));
-        if (r > 2.5) drawSun(frame, sunX, sunY, r, secs, t / IGNITE);
-        else sparkle(frame, Math.round(sunX), Math.round(sunY), 2 + Math.round(clamp(r - 0.9) * 2), fade);
       }
 
       // Shooting stars, a few at a time once the opening is over.
@@ -274,8 +288,45 @@ export function Cosmos() {
           }
         }
       }
+      sky.putImageData(layers.sky.image!, 0, 0);
 
-      if (image) ctx.putImageData(image, 0, 0);
+      // ---- The galaxy (and the opening's sun) ----
+      const g = layers.gal.frame;
+      if (intro) {
+        g.buf.fill(0);
+        if (galaxyShown >= 1 && k === 1) blitGalaxy(g, turn, radius, gx, gy);
+        else if (galaxyShown > 0) drawGalaxy(g, galaxy, gx, gy, radius, turn, galaxyShown);
+        // The sun: a churning disc up close, a single bright star from afar. It stays until the
+        // trail's dot has faded in on top of it.
+        if (t < END) {
+          const r = SUN.radius * zoom;
+          const fade = clamp(1 - (t - ZOOM) / (END - ZOOM));
+          if (r > 2.5) drawSun(g, sunX, sunY, r, secs, t / IGNITE);
+          else sparkle(g, Math.round(sunX), Math.round(sunY), 2 + Math.round(clamp(r - 0.9) * 2), fade);
+        }
+        gal.putImageData(layers.gal.image!, 0, 0);
+      } else if (window.scrollY < g.h * PX) {
+        // At rest it only turns a hair per frame: it's redrawn only once it has turned a little
+        // further, and not at all once it's scrolled out of sight.
+        const step = Math.round(turn / TURN_STEP);
+        if (galaxyDirty || step !== spriteStep || radius !== spriteRadius) {
+          g.buf.fill(0);
+          blitGalaxy(g, turn, radius, gx, gy);
+          gal.putImageData(layers.gal.image!, 0, 0);
+          galaxyDirty = false;
+        }
+      }
+    };
+
+    // The resting galaxy is drawn once into a sprite, redrawn each time it has turned a step.
+    const blitGalaxy = (f: Frame, turn: number, radius: number, gx: number, gy: number) => {
+      const step = Math.round(turn / TURN_STEP);
+      if (!sprite || step !== spriteStep || radius !== spriteRadius) {
+        sprite = galaxySprite(galaxy, radius, step * TURN_STEP);
+        spriteStep = step;
+        spriteRadius = radius;
+      }
+      blit(f, sprite, Math.round(gx) - sprite.cx, Math.round(gy) - sprite.cy);
     };
 
     const loop = (time: number) => {
@@ -287,12 +338,7 @@ export function Cosmos() {
       draw(performance.now());
     };
 
-    // The page's height, kept up to date by an observer instead of asked for every frame: asking
-    // forces the browser to finish laying the page out right then, mid-scroll.
-    let pageHeight = document.documentElement.scrollHeight;
-    const pageObserver = new ResizeObserver(() => {
-      pageHeight = document.documentElement.scrollHeight;
-    });
+    const pageObserver = new ResizeObserver(placePlanet);
     pageObserver.observe(document.body);
 
     build();
@@ -306,9 +352,16 @@ export function Cosmos() {
   }, []);
 
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[var(--background)]">
-      <canvas ref={canvasRef} className="pixelated absolute left-0 top-0" />
-    </div>
+    <>
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[var(--background)]">
+        <canvas ref={skyRef} className="pixelated absolute left-0 top-0" />
+      </div>
+      {/* Scrolls with the page: the galaxy at its top, the planet at its bottom. */}
+      <div ref={pageRef} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 overflow-hidden">
+        <canvas ref={galaxyRef} className="pixelated absolute left-0 top-0" />
+        <canvas ref={planetRef} className="pixelated absolute left-0" />
+      </div>
+    </>
   );
 }
 
@@ -500,10 +553,11 @@ function drawSun(f: Frame, cx: number, cy: number, r: number, secs: number, life
 }
 
 // A big planet at the very bottom of the page, lit from above, with a bright rim and a glowing atmosphere.
-function drawPlanet(f: Frame, width: number, height: number, scroll: number, pageHeight: number) {
-  const maxScroll = Math.max(0, pageHeight - height);
+// Drawn as it sits at the very bottom of the page: only its glowing top shows.
+function drawPlanet(f: Frame, width: number, height: number) {
+  f.buf.fill(0);
   const R = Math.max(width * 0.75, 420);
-  const cyCss = height + R * 0.8 + (maxScroll - scroll) * 0.55;
+  const cyCss = height + R * 0.8;
   const glow = 12;
   const r = R / PX;
   const cx = width / 2 / PX;
