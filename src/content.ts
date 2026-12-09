@@ -4,8 +4,8 @@
 export const site = {
   // Shown at the top of the About section and in the footer.
   name: "Nathan Kimani",
-  // TODO: what the browser tab says
-  title: "Portfolio",
+  // What the browser tab says
+  title: "Nathan Kimani",
   // TODO: what link previews (and search results) say about the site
   description: "Portfolio of Nathan Kimani: projects, background, and how to get in touch.",
 };

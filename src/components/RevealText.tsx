@@ -31,6 +31,55 @@ export function RevealText({ text, className = "" }: { text: string; className?:
   );
 }
 
+// Several paragraphs that share one reveal: words light up in reading order, so the second paragraph
+// only starts once the first one is fully lit.
+export function RevealParagraphs({
+  paragraphs,
+  className = "",
+  paragraphClassName = "",
+}: {
+  paragraphs: string[];
+  className?: string;
+  paragraphClassName?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.4"] });
+  const split = paragraphs.map((p) => p.split(/\s+/).filter(Boolean));
+  const starts = split.map((_, p) => split.slice(0, p).reduce((n, w) => n + w.length, 0));
+  const total = split.reduce((n, w) => n + w.length, 0);
+
+  if (reduce) {
+    return (
+      <div className={className}>
+        {paragraphs.map((p, i) => (
+          <p key={i} className={paragraphClassName}>
+            {p}
+          </p>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div ref={ref} className={className}>
+      {split.map((words, p) => (
+        <p key={p} className={paragraphClassName}>
+          {words.map((word, i) => (
+            <Word
+              key={i}
+              progress={scrollYProgress}
+              range={[(starts[p] + i) / total, (starts[p] + i + 1) / total]}
+            >
+              {word}
+            </Word>
+          ))}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function Word({
   children,
   progress,

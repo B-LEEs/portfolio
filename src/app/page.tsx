@@ -1,5 +1,5 @@
 import { PixelIcon, icons } from "@/components/PixelIcon";
-import { RevealText } from "@/components/RevealText";
+import { RevealParagraphs, RevealText } from "@/components/RevealText";
 import { Section } from "@/components/Section";
 import { Squiggle } from "@/components/Squiggle";
 import { about, contact, contactHeading, projects, site } from "@/content";
@@ -44,11 +44,11 @@ export default function Home() {
         <Section id="about" align="left">
           <SectionLabel>About me</SectionLabel>
           <h1 className="pixel-shadow mb-6 text-[26px] font-bold leading-none text-[var(--foreground)]">{site.name}</h1>
-          <div className="space-y-5">
-            {about.map((paragraph, i) => (
-              <RevealText key={i} text={paragraph} className="text-base leading-relaxed text-[var(--foreground)]" />
-            ))}
-          </div>
+          <RevealParagraphs
+            paragraphs={about}
+            className="space-y-5"
+            paragraphClassName="text-base leading-relaxed text-[var(--foreground)]"
+          />
         </Section>
 
         <Section id="projects" align="right">
