@@ -18,6 +18,17 @@ export function PixelIcon({ rows, pixel = 2 }: { rows: string[]; pixel?: number 
 }
 
 export const icons = {
+  // The "opens elsewhere" arrow on project links. Drawn here because the ↗ character
+  // turns into a colour emoji on phones.
+  arrow: [
+    "..XXXXX",
+    ".....XX",
+    "....X.X",
+    "...X..X",
+    "..X....",
+    ".X.....",
+    "X......",
+  ],
   mail: [
     "XXXXXXXXXXXXX",
     "XX.........XX",

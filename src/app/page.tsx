@@ -137,8 +137,9 @@ function ProjectShot({ project }: { project: Project }) {
 
 function ProjectLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="px-btn px-2.5 py-0.5 font-mono text-[10px] uppercase">
-      {children} ↗
+    <a href={href} target="_blank" rel="noreferrer" className="px-btn inline-flex items-center gap-1.5 px-2.5 py-0.5 font-mono text-[10px] uppercase">
+      {children}
+      <PixelIcon rows={icons.arrow} pixel={1} />
     </a>
   );
 }
