@@ -61,8 +61,10 @@ export function Squiggle() {
     if (reduce) freeRef.current = false;
 
     const size = () => {
+      // Same as the background: ignore the phone's address bar showing and hiding while scrolling.
       const w = Math.ceil(window.innerWidth / PX);
       const h = Math.ceil(window.innerHeight / PX);
+      if (w === frame.w && h <= frame.h) return;
       canvas.width = w;
       canvas.height = h;
       canvas.style.width = `${w * PX}px`;
@@ -206,13 +208,11 @@ export function Squiggle() {
 
     measureRef.current = measure;
     measure();
+    // Only real layout changes (the page's own size) rebuild the route; the phone's address bar
+    // coming and going doesn't move anything on the page.
     const observer = new ResizeObserver(measure);
     observer.observe(container);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
+    return () => observer.disconnect();
   }, [reduce, target]);
 
   return <canvas ref={canvasRef} aria-hidden className="pixelated pointer-events-none fixed left-0 top-0 z-0" />;

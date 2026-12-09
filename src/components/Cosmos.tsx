@@ -43,6 +43,8 @@ const FLAT = 0.42;
 const OUTER = [0, P.dust3, P.purple1, P.purple2, P.blue2, P.blue3, P.ice, P.white];
 const INNER = [0, P.purple1, P.purple3, P.violet, P.magenta1, P.magenta2, P.pink, P.blush];
 const LEVELS = [0.07, 0.14, 0.23, 0.35, 0.49, 0.67, 0.9];
+// The 4x4 ordered-dither table, indexed [row * 4 + column] (same values as bayer()).
+const BAYER_ROW = Array.from({ length: 16 }, (_, i) => bayer(i & 3, i >> 2));
 const STAR = [P.purple2, P.blue3, P.ice, P.white];
 const STAR_PINK = [P.violet, P.magenta2, P.pink, P.blush];
 const METEOR = [P.white, P.white, P.ice, P.ice, P.blue3, P.blue3, P.blue2, P.blue1];
@@ -67,6 +69,11 @@ export function Cosmos() {
     let sparks: Spark[] = [];
     let nebula = new Float32Array(0);
     let nw = 0;
+    let backdrop = new Uint32Array(0);
+    let backdropKey = "";
+    let sprite: Sprite | null = null;
+    let spriteStep = 0;
+    let spriteRadius = 0;
     const meteors: Meteor[] = [];
     let nextMeteor = 1500;
     let raf = 0;
@@ -77,9 +84,14 @@ export function Cosmos() {
     if (intro) window.scrollTo(0, 0);
 
     const build = () => {
-      const keep = stars.length > 0 && window.innerWidth === width;
+      // On phones the address bar shows and hides while scrolling, which fires "resize" with only
+      // the height changed. Rebuilding then (a new canvas and nebula) stalls the scroll, so the
+      // canvas only ever grows to the tallest the screen has been, and only a new width rebuilds it.
+      const sameWidth = window.innerWidth === width;
+      if (sameWidth && window.innerHeight <= height) return;
+      const keep = stars.length > 0 && sameWidth;
       width = window.innerWidth;
-      height = window.innerHeight;
+      height = sameWidth ? Math.max(height, window.innerHeight) : window.innerHeight;
       const w = Math.ceil(width / PX);
       const h = Math.ceil(height / PX);
       canvas.width = w;
@@ -89,6 +101,7 @@ export function Cosmos() {
       image = ctx.createImageData(w, h);
       frame = { buf: new Uint32Array(image.data.buffer), w, h };
       nebula = makeNebula(w + 48, h + 48);
+      backdropKey = "";
       nw = w + 48;
       if (keep) return;
       stars = LAYERS.flatMap(({ density }, layer) =>
@@ -154,8 +167,20 @@ export function Cosmos() {
         sunSpot.known = true;
       }
 
-      buf.fill(P.space);
-      drawNebula(frame, nebula, nw, secs, k);
+      // The dust clouds drift by whole pixels and breathe slowly, so most frames they look exactly
+      // like the last one: they're painted once into a backdrop and copied, and only repainted when
+      // they've actually moved.
+      const ox = 24 + Math.round(20 * Math.sin(secs / 37));
+      const oy = 24 + Math.round(20 * Math.cos(secs / 51));
+      const breathe = Math.round((0.05 * Math.sin(secs * 0.35) - (1 - k) * 0.8) * 200) / 200;
+      const key = `${ox},${oy},${breathe}`;
+      if (key !== backdropKey || backdrop.length !== buf.length) {
+        if (backdrop.length !== buf.length) backdrop = new Uint32Array(buf.length);
+        backdrop.fill(P.space);
+        drawNebula({ buf: backdrop, w, h }, nebula, nw, ox, oy, breathe);
+        backdropKey = key;
+      }
+      buf.set(backdrop);
       drawPlanet(frame, width, height, scroll);
 
       // Stars: flowing slowly sideways, drifting with the scroll, twinkling. While zooming out
@@ -192,7 +217,19 @@ export function Cosmos() {
         sparkle(frame, x | 0, y | 0, Math.round(pulse * 3));
       }
 
-      if (galaxyShown > 0) drawGalaxy(frame, galaxy, gx, gy, radius, turn, galaxyShown);
+      if (galaxyShown >= 1 && k === 1) {
+        // At rest it only turns a hair per frame, so it's drawn once into a sprite and copied; the
+        // sprite is redrawn each time the galaxy has turned a little further (or the screen changed).
+        const step = Math.round(turn / TURN_STEP);
+        if (!sprite || step !== spriteStep || radius !== spriteRadius) {
+          sprite = galaxySprite(galaxy, radius, step * TURN_STEP);
+          spriteStep = step;
+          spriteRadius = radius;
+        }
+        blit(frame, sprite, Math.round(gx) - sprite.cx, Math.round(gy) - sprite.cy);
+      } else if (galaxyShown > 0) {
+        drawGalaxy(frame, galaxy, gx, gy, radius, turn, galaxyShown);
+      }
 
       // The sun: a churning disc up close, a single bright star from afar. It stays until the
       // trail's dot has faded in on top of it.
@@ -291,48 +328,112 @@ function makeGalaxy() {
 
 // Draw the galaxy seen at a tilt, centered at (cx, cy) with the given radius (art pixels),
 // turned by `turn`, dithered into the palette.
+// How far the galaxy is turned between redraws of its resting sprite (radians): well under a pixel
+// at its rim, so the turning still looks smooth.
+const TURN_STEP = 0.008;
+
+type Sprite = Frame & { cx: number; cy: number };
+
+function galaxyReach(radius: number) {
+  const reach = radius * 1.15;
+  return {
+    hw: reach * Math.sqrt(Math.cos(TILT) ** 2 + FLAT * FLAT * Math.sin(TILT) ** 2),
+    hh: reach * Math.sqrt(Math.sin(TILT) ** 2 + FLAT * FLAT * Math.cos(TILT) ** 2),
+  };
+}
+
+function galaxySprite(tex: Float32Array, radius: number, turn: number): Sprite {
+  const { hw, hh } = galaxyReach(radius);
+  const cx = Math.ceil(hw) + 1;
+  const cy = Math.ceil(hh) + 1;
+  const w = cx * 2 + 1;
+  const h = cy * 2 + 1;
+  const sprite: Sprite = { buf: new Uint32Array(w * h), w, h, cx, cy };
+  drawGalaxy(sprite, tex, cx, cy, radius, turn, 1);
+  return sprite;
+}
+
+// Copy a sprite's coloured pixels onto the frame, its top-left corner at (left, top).
+function blit(f: Frame, s: Frame, left: number, top: number) {
+  const ya = Math.max(0, -top);
+  const yb = Math.min(s.h, f.h - top);
+  const xa = Math.max(0, -left);
+  const xb = Math.min(s.w, f.w - left);
+  for (let y = ya; y < yb; y++) {
+    const from = y * s.w;
+    const to = (y + top) * f.w + left;
+    for (let x = xa; x < xb; x++) {
+      const c = s.buf[from + x];
+      if (c) f.buf[to + x] = c;
+    }
+  }
+}
+
 function drawGalaxy(f: Frame, tex: Float32Array, cx: number, cy: number, radius: number, turn: number, shown = 1) {
   const cosT = Math.cos(TILT);
   const sinT = Math.sin(TILT);
   const cosR = Math.cos(turn);
   const sinR = Math.sin(turn);
-  const reach = radius * 1.15;
-  const hw = reach * Math.sqrt(cosT * cosT + FLAT * FLAT * sinT * sinT);
-  const hh = reach * Math.sqrt(sinT * sinT + FLAT * FLAT * cosT * cosT);
+  const { hw, hh } = galaxyReach(radius);
   const x0 = Math.max(0, Math.floor(cx - hw));
   const x1 = Math.min(f.w - 1, Math.ceil(cx + hw));
   const y0 = Math.max(0, Math.floor(cy - hh));
   const y1 = Math.min(f.h - 1, Math.ceil(cy + hh));
   const scale = TEX / (2 * EXTENT);
+  // Everything below is linear along a row, so each pixel just adds a step instead of redoing the
+  // math: a, b = position in the galaxy's own plane (units of its radius); u, v = texture position.
+  const da = cosT / radius;
+  const db = -sinT / FLAT / radius;
+  const du = (da * cosR + db * sinR) * scale;
+  const dv = (-da * sinR + db * cosR) * scale;
+  const R2 = 1.3225;
+  const A = da * da + db * db;
+  // Smoothing between texels only matters up close, when one texel covers several pixels.
+  const smoothLookup = radius > scale;
+  const out = f.buf;
   for (let y = y0; y <= y1; y++) {
     const dy = y - cy;
-    for (let x = x0; x <= x1; x++) {
-      const dx = x - cx;
-      // Undo the tilt, then the squash, then the size: now in units of the galaxy's radius.
-      const a = (dx * cosT + dy * sinT) / radius;
-      const b = (-dx * sinT + dy * cosT) / FLAT / radius;
-      const r2 = a * a + b * b;
-      if (r2 > 1.3225) continue;
-      // Undo the spin, and look the density up (bilinear, so zoomed-in views stay smooth).
-      const u = (a * cosR + b * sinR + EXTENT) * scale - 0.5;
-      const v = (-a * sinR + b * cosR + EXTENT) * scale - 0.5;
+    // a, b at dx = 0 on this row, and the stretch of the row that lies inside the galaxy's disc.
+    const a0 = (dy * sinT) / radius;
+    const b0 = (dy * cosT) / FLAT / radius;
+    const B = 2 * (a0 * da + b0 * db);
+    const C = a0 * a0 + b0 * b0 - R2;
+    const disc = B * B - 4 * A * C;
+    if (disc < 0) continue;
+    const root = Math.sqrt(disc);
+    const xa = Math.max(x0, Math.ceil(cx + (-B - root) / (2 * A)));
+    const xb = Math.min(x1, Math.floor(cx + (-B + root) / (2 * A)));
+    if (xa > xb) continue;
+    let dx = xa - cx;
+    let a = a0 + da * dx;
+    let b = b0 + db * dx;
+    let u = (a * cosR + b * sinR + EXTENT) * scale - 0.5;
+    let v = (-a * sinR + b * cosR + EXTENT) * scale - 0.5;
+    const row = y * f.w;
+    const by = (y & 3) * 4;
+    for (let x = xa; x <= xb; x++, dx++, a += da, b += db, u += du, v += dv) {
+      const d = BAYER_ROW[by + (x & 3)];
+      if (d > shown) continue;
       const ix = Math.floor(u);
       const iy = Math.floor(v);
       if (ix < 0 || iy < 0 || ix >= TEX - 1 || iy >= TEX - 1) continue;
-      const fx = u - ix;
-      const fy = v - iy;
       const i = iy * TEX + ix;
-      const top = tex[i] + (tex[i + 1] - tex[i]) * fx;
-      const bottom = tex[i + TEX] + (tex[i + TEX + 1] - tex[i + TEX]) * fx;
-      const density = top + (bottom - top) * fy;
-      const d = bayer(x, y);
-      if (d > shown) continue;
+      let density: number;
+      if (smoothLookup) {
+        const fx = u - ix;
+        const fy = v - iy;
+        const top = tex[i] + (tex[i + 1] - tex[i]) * fx;
+        const bottom = tex[i + TEX] + (tex[i + TEX + 1] - tex[i + TEX]) * fx;
+        density = top + (bottom - top) * fy;
+      } else {
+        density = tex[i];
+      }
       const level = density + (d - 0.5) * 0.16;
-      let n = 0;
+      if (level <= LEVELS[0]) continue;
+      let n = 1;
       while (n < LEVELS.length && level > LEVELS[n]) n++;
-      if (!n) continue;
       const inner = 0.3 + (d - 0.5) * 0.14;
-      f.buf[y * f.w + x] = (r2 < inner * inner ? INNER : OUTER)[n];
+      out[row + x] = (a * a + b * b < inner * inner ? INNER : OUTER)[n];
     }
   }
 }
@@ -430,10 +531,7 @@ function drawPlanet(f: Frame, width: number, height: number, scroll: number) {
 }
 
 // Faint dust clouds, slowly drifting and shimmering at their edges.
-function drawNebula(f: Frame, nebula: Float32Array, nw: number, secs: number, shown: number) {
-  const ox = 24 + Math.round(20 * Math.sin(secs / 37));
-  const oy = 24 + Math.round(20 * Math.cos(secs / 51));
-  const breathe = 0.05 * Math.sin(secs * 0.35) - (1 - shown) * 0.8;
+function drawNebula(f: Frame, nebula: Float32Array, nw: number, ox: number, oy: number, breathe: number) {
   if (breathe < -0.45) return;
   for (let y = 0; y < f.h; y++) {
     const row = (y + oy) * nw + ox;
