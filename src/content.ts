@@ -31,12 +31,12 @@ export type Project = {
 // Add more projects by copying the block below.
 export const projects: Project[] = [
   {
-    title: "Project Manager",
+    title: "Project Tracker",
     // TODO: what it does, who it's for, and the part you're proudest of
     description: "One or two sentences on what it does, who it's for, and the part you're proudest of.",
     // Languages and tools used
     tech: ["TypeScript", "React"],
-    image: "/projects/project-manager.jpg",
+    image: "/projects/project-tracker.jpg",
     live: "https://pixel-project-bubbles.netlify.app/",
     // TODO: add repo: "https://github.com/..." if you want a Code button too
   },
